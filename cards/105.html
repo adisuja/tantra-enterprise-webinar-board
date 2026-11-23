@@ -241,6 +241,7 @@ Without <code>{company}</code> or <code>{focus}</code>: "Given what you work on,
 <h2>9. Dependencies and risks</h2>
 <h3>9a. Activation: one sign up, both apps (Adi, 23 Nov)</h3>
 <p>Adi's rule: one activation with a card turns on the main Tantra app and Tantra together, then the sequences give access to everything.</p>
+<p><strong>Trial credits (Adi, 23 Nov):</strong> every activation also gets <strong>USD 30 of usage credits</strong> (30,000 credits at the price list, 1,000 credits = USD 1), one balance for the whole app: AI voice calls, SMS, phone number purchases, AI usage in the chat, enrichment and everything else charged by use. Granted once per workspace on activation, recorded in the credits ledger with the reason in words; test workspaces get 0 real credits; never granted twice for one person or one card.</p>
 <p><strong>What already exists (adisuja/tantra-crm, origin/main 30eda7c0):</strong>
 - One Clerk instance for both apps (<code>clerk.usetantra.com</code>). A first sign in to Tantra creates the person's workspace.
 - Tantra owns billing for both apps: the main app is asked (docs/crm/requests/MAIN_APP_REQUEST_2026_11_18_ENTITLEMENT.md) to read <code>GET /intake/entitlement?clerk_user_id=</code> and treat <code>plan == "tantra"</code> as paid.
@@ -249,7 +250,7 @@ Without <code>{company}</code> or <code>{focus}</code>: "Given what you work on,
 <p><strong>The design:</strong>
 1. The trial button opens <code>https://crm.usetantra.com/start/network?from={sender}&amp;r={token}</code>.
 2. Signed out: Clerk sign up, then back (the same account works in both apps). Signed in: straight on.
-3. Tantra makes one Dodo checkout for the Tantra plan with a 7 day trial and a card. Metadata: <code>workspace_id</code>, <code>funnel: network</code>, <code>sender</code>, <code>token</code>. It returns to <code>https://jointantra.com/hello/{sender}/welcome/</code>.
+3. Tantra makes one Dodo checkout for <strong>Tantra Pro, $99 a month after a 7 day trial</strong> (Adi, 23 Nov), with a card. Metadata: <code>workspace_id</code>, <code>funnel: network</code>, <code>sender</code>, <code>token</code>. It returns to <code>https://jointantra.com/hello/{sender}/welcome/</code>.
 4. <strong>One clock: Dodo's trial.</strong> <code>subscription.active</code> (which fires when the trial saves the card) already makes the plan <code>active</code>, and <code>sourceOf</code> returns paid before it looks at any workspace trial. So no second workspace trial is written (critic, 23 Nov). The webhook only moves the deal to Trial started, owned by the sender, matched by the token and the checkout email.
 5. Both apps read the same entitlement, so both are on. Day 8: Dodo takes the first payment (deal to Paying). A cancel moves the deal to Cancelled and access follows Dodo's status, never a separate date.</p>
 <p><strong>Existing accounts:</strong> <code>/start/network</code> reads the entitlement before any checkout. Already paying, comped or on a trial: no checkout, straight to the welcome page with <code>status=existing</code> (booking only). A team member who is not the workspace owner (startPlan answers 403 today): the same, plus a note to ask their owner.</p>
@@ -296,7 +297,7 @@ Without <code>{company}</code> or <code>{focus}</code>: "Given what you work on,
 </tr>
 <tr>
 <td>G7</td>
-<td>There is no live checkout: <code>startPlan</code> is test mode for test teams only (tantraPlan.ts:171-188). Add the live Tantra product and key and a live path</td>
+<td>There is no live checkout, and Tantra's billing plan today is "Tantra" at USD 4.99 (tantraPlan.ts:26). Add a live Tantra Pro product at $99 a month with the 7 day trial, make it the plan both apps read as paid, and a live path. Today: <code>startPlan</code> is test mode for test teams only (tantraPlan.ts:171-188). Add the live Tantra product and key and a live path</td>
 <td>crm-worker billing, Dodo live product</td>
 <td>Tantra build; the live key may need Adi</td>
 </tr>
@@ -313,6 +314,12 @@ Without <code>{company}</code> or <code>{focus}</code>: "Given what you work on,
 <td>Tantra build</td>
 </tr>
 <tr>
+<td>G11</td>
+<td>Grant the USD 30 trial credits on activation: <code>credit_grants</code> kind <code>network_trial</code>, 30,000 credits, idempotent per workspace (the D49 referral grant is the pattern), and make every usage charge (calls, numbers, SMS, AI chat, enrichment) draw from that one balance. In Dodo: the Pro product and checkout carry the credits as the plan's included benefit, so a refund or chargeback claws back unused credits</td>
+<td>crm-worker credits and billing, Dodo product</td>
+<td>Tantra build</td>
+</tr>
+<tr>
 <td>G10</td>
 <td>The booking embed forwards only tracking keys. Accept <code>name</code> and <code>email</code> for prefill, and match a booking to the invite by <code>utm_content</code> token</td>
 <td>crm-app embed and booking</td>
@@ -320,7 +327,7 @@ Without <code>{company}</code> or <code>{focus}</code>: "Given what you work on,
 </tr>
 </tbody>
 </table>
-<p><strong>Launch gate:</strong> the trial button stays hidden in public (review mode only) until G2 to G10 are live <strong>and</strong> G5 and G6 are live on the main app, tested end to end with one real account that sees both apps unlock. Before that, nobody can start a trial that turns on only one app. Senders can still invite people to the video and the setup call.</p>
+<p><strong>Launch gate:</strong> the trial button stays hidden in public (review mode only) until G2 to G11 are live <strong>and</strong> G5 and G6 are live on the main app, tested end to end with one real account that sees both apps unlock. Before that, nobody can start a trial that turns on only one app. Senders can still invite people to the video and the setup call.</p>
 <h3>9b. Phase 2: the <code>network</code> funnel kind in Tantra</h3>
 <p>So any Tantra workspace can launch this funnel from the Funnels gallery:
 - <strong>Kind and template:</strong> add <code>network</code> to <code>FUNNEL_KINDS</code> and <code>ENGINE_KINDS</code>, plus <code>KIND_TEXT</code>, <code>method/network/kind.md</code>, <code>KIND_SPECS</code>, <code>kindWords</code>, <code>kindSizing</code> and <code>typeDefaults</code>. Add a <code>network</code> template in <code>src/sites/templates/</code> with three pages (invite, welcome, booked), the booking page, the pipeline above and the sequences in TRIAL_SEQUENCES.md.
@@ -377,7 +384,7 @@ Without <code>{company}</code> or <code>{focus}</code>: "Given what you work on,
 <tr>
 <td>10 minutes after activation</td>
 <td>Email + WhatsApp</td>
-<td>"You're in, {first_name}. Your 7 days of Tantra started just now, and everything is switched on. The fastest way to get value is a 20 minute setup call with our team, and we'll build your first campaign with you: {booking_link}"</td>
+<td>"You're in, {first_name}. Your 7 days of Tantra started just now, everything is switched on, and $30 of usage credits are in your account for calls, numbers and AI. The fastest way to get value is a 20 minute setup call with our team, and we'll build your first campaign with you: {booking_link}"</td>
 </tr>
 <tr>
 <td>24 hours</td>
@@ -472,7 +479,7 @@ Without <code>{company}</code> or <code>{focus}</code>: "Given what you work on,
 <tr>
 <td>7</td>
 <td>Day 7 review</td>
-<td>"Here's what Tantra did for you this week: {stats}. Your plan continues tomorrow at {price}, or you can cancel here before then: {billing_link}"</td>
+<td>"Here's what Tantra did for you this week: {stats}. Tantra Pro continues tomorrow at $99 a month, or you can cancel here before then: {billing_link}"</td>
 </tr>
 </tbody>
 </table>
@@ -529,7 +536,7 @@ Without <code>{company}</code> or <code>{focus}</code>: "Given what you work on,
 <p>We've spent more than 10 years building revenue systems for over 250 brands in 21 countries. Tantra is all of that, turned into software.</p>
 <h2>4. Your first 7 days (2:40 to 3:30)</h2>
 <p>Here's how it works if you want to try it.</p>
-<p>Today, you start your 7 day free trial right under this video. One sign up gives you everything: the Tantra app, the outreach engine, funnels and content.</p>
+<p>Today, you start your 7 day free trial right under this video. One sign up gives you everything: the Tantra app, the outreach engine, funnels and content, plus 30 dollars of usage credits for calls, phone numbers and AI.</p>
 <p>Then you book a call with our team on the next screen. On that call we set up your first campaign with you, so it's live within your first few days.</p>
 <p>During the week, you'll get a short message from us each day with the one thing to try next.</p>
 <p>On day 7, we check in again, look at your numbers together, and you decide if it's worth keeping. No pressure either way.</p>
