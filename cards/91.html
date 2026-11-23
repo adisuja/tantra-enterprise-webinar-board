@@ -231,7 +231,7 @@ Slice 3: call funnel template (outreach to booked call to won) and custom stage 
 <pre><code class="language-bash">cd deliverables/91-funnel-dashboard/v2/worker &amp;&amp; npm install &amp;&amp; npx wrangler deploy
 </code></pre>
 <p>From a cloud session the deploy uses the proxy-injected token: <code>CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler deploy</code>. D1: <code>tantra-dashboard-v2</code> (own store), plus <code>tantra-webinar-registrations</code> and <code>tantra-crm</code> read with SELECT only, and <code>tantra-dashboard</code> (binding <code>CHECKS</code>, the weekly cycle's <code>cycle_checks</code> runs, SELECT only) for the Weekly checks panel on the Overview (<code>GET /api/checks?funnel=&lt;id&gt;</code>). Secrets: <code>DASH_PASSWORD</code>, <code>SESSION_SECRET</code>, <code>ENC_KEY</code>.</p>
-<pre><code class="language-bash">node --test test/checks.test.mjs test/connectors/a.test.mjs test/connectors/b.test.mjs test/connectors/c.test.mjs
+<pre><code class="language-bash">node --test test/checks.test.mjs test/connectors/a.test.mjs test/connectors/b.test.mjs test/connectors/c.test.mjs test/funnel.test.mjs
 </code></pre>
 <pre><code class="language-bash">node test/parity/run.mjs
 </code></pre>
@@ -240,6 +240,16 @@ Slice 3: call funnel template (outreach to booked call to won) and custom stage 
 <p>Results on 14 Nov: 102 of 102 connector tests, parity PASS on all six fixtures, 384 of 384 browser checks (every view and webinar tab at 1470 and 500 px, light and dark, hub pages, switcher, themes, connect buttons, recap). <code>test/e2e-local.mjs</code> runs the Tantra sources through the whole chain without the Worker; <code>test/seed-live.mjs</code> creates the Tantra brand, funnel and connections on a fresh deploy (keys from files, never printed).</p>
 <h2>Tantra numbers (12 Nov session), checked against the raw data</h2>
 <p>97 registered (WebinarJam people, team and test addresses excluded), 36 attended live (37.1%), the CRM's own record agrees (97 and 36). 46 of the 97 were added in a bulk import, 27 signed up on WebinarJam's page, 24 came through calendar invites. On 14 Nov at 22:30 UTC, 88 of the 12 Nov registrants were re-registered into the 19 Nov session within six minutes, so the next session already shows 93.</p>
+<h2>Funnel end to end (23 Nov 2026)</h2>
+<p>The Overview carries a <strong>Funnel end to end</strong> panel: per session and in total, registration page visitors, people registered (each person once in the total), upsell page visitors, RevOps OS purchases, confirmation page visitors, attended (live and replay), surveys, offer clicks, recording page visitors, calls, customers, revenue, messages sent, cost and cost per registration, plus registration page visitors by UTM source and the open sales pipeline. Sources: the WebinarJam webhooks (<code>tantra_webinar</code>), the CRM (<code>tantra_crm</code>: deals, bookings, payments, messages, offer link clicks, surveys, costs, FX rates) and the CRM tracking table (<code>tantra_tracking</code>: page views, registration sources, messages sent).</p>
+<ul>
+<li>Offer clicks count only offer links (<code>link_campaigns</code>: campaign slugs, <code>slug:placement</code>, <code>*</code> wildcards or a piece of the destination; the Tantra list is <code>OFFER_LINKS</code> in <code>test/seed.mjs</code>), from the session start until the next session.</li>
+<li>Money is converted into the funnel currency: the CRM's own reporting amount, then <code>trk_fx_rates</code>, then the funnel's <code>fx_rates</code> (ECB rates of 20 Nov 2026, because <code>trk_fx_rates</code> is empty).</li>
+<li>Test people are left out by address piece or by first name (<code>first_name:qa</code> in the brand's <code>exclude_patterns</code>).</li>
+<li>Booking slugs also take the CRM's per-user copies (<code>evaluation-call</code> takes <code>evaluation-call-36d5</code>).</li>
+<li>Costs dated to a session (messaging, entered costs) become that session's cost (<code>Period: W&lt;n&gt;</code>), so the kit's cost cell and cost per registration fill in.</li>
+<li>The kit's labels name no other client's tools (<code>worker/src/kit/labels.js</code>; the parity test applies the same map to the Python).</li>
+</ul>
 <h2>Known gaps</h2>
 <ul>
 <li>Calendar invites and RSVPs need the Tantra app key (Integrations, Tantra app).</li>
