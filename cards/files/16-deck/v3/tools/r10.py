@@ -206,9 +206,18 @@ def slides():
 <section class="slide" id="s-host" data-title="I'm Adi, founder and CEO of Tantra" data-bg="dim" data-reel="9">
   <div class="host10-img" data-a="fade" data-d=".2"><img src="assets/r10/adi-host.webp" alt="Adi, founder and CEO of Tantra"></div>
   <h2 class="t host10-t" data-a="words" data-d=".3">I'm Adi, <span class="a">founder and CEO of Tantra.</span></h2>
-  <div class="host11-stat" data-a="rise" data-d="1"><b>$5MN</b><span>in revenue generated for our own brands</span></div>
-  <p class="b host11-pass" data-a="rise" data-d="1.5">My passion is where AI meets RevOps.</p>
-  <aside class="notes"><p><b>Minute 7. QS slide 8.</b> Why listen to me: founder and CEO of Tantra, $5MN in revenue generated for our own brands, and the passion: where AI meets RevOps.</p></aside>
+  <div class="host12-stats" data-a="stagger" data-d=".9" data-st=".15">
+    <div><b>$5MN</b><span>in revenue generated for our own brands</span></div>
+    <div><b>$300MN</b><span>in cumulative revenue from our funnels</span></div>
+    <div><b>400+</b><span>brands on our belt</span></div>
+  </div>
+  <div class="host12-logos" data-a="stagger" data-d="1.4" data-st=".15">
+    <div class="card"><img src="assets/tantra-mark.webp" alt="" class="mk"><img src="assets/tantra-word-ink.webp" alt="Tantra" class="wd"></div>
+    <div class="card"><img src="assets/r12/growthclub-ink.webp" alt="GrowthClub"></div>
+    <div class="card qs"><small>Exited from</small><img src="assets/r12/quantum-scaling.webp" alt="Quantum Scaling"></div>
+  </div>
+  <p class="b host12-pass" data-a="rise" data-d="1.9">My passion is at the intersection of AI and RevOps engineering.</p>
+  <aside class="notes"><p><b>Minute 7. QS slide 8.</b> Why listen to me: founder and CEO of Tantra. $5MN in revenue for our own brands, $300MN in cumulative revenue from our funnels, 400+ brands. GrowthClub, and an exit from Quantum Scaling. And the passion: the intersection of AI and RevOps engineering.</p></aside>
 </section>''')
     return '\n\n'.join(S) + '\n\n'
 

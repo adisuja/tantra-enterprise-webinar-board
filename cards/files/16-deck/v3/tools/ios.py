@@ -143,7 +143,11 @@ def li_real(d, picks, hl=None, lines=3, img_h=190, cls='', pid='', views=None):
     if len(body) < 2:
         body = re.split(r'(?<=[.!?]) (?=[A-Z(])', src)
     tx = ''.join(f'<p>{E(l)}</p>' for l in body[:lines])
-    rest = ''.join(f'<p>{E(l)}</p>' for l in body[lines:])
+    rl = []
+    for l in body[lines:]:
+        if re.search(r'unlock|leverage|seamless|supercharge|game.changer|guarantee', l, re.I): break
+        rl.append(l)
+    rest = ''.join(f'<p>{E(l)}</p>' for l in rl)
     cs, used = '', set()
     for n in picks:
         c = next((c for c in d['list'] if c['name'] == n and id(c) not in used), None)

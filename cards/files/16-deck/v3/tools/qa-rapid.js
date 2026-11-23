@@ -10,11 +10,11 @@ const GSAP = process.argv[3] || path.join(__dirname, 'node/node_modules/gsap/dis
 const ROUNDS = +(process.argv[4] || 40);
 const port = 8900 + Math.floor(Math.random() * 90);
 http.createServer((q, r) => {
-  let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html';
+  let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(deck, p);
   if (!f.startsWith(deck) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
   let body = fs.readFileSync(f);
-  if (p === '/index.html') body = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + body + '</body></html>';
+  if (p === '/index.html' && !String(body).startsWith('<!doctype')) body = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + body + '</body></html>';
   r.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html' : 'image/webp' }); r.end(body);
 }).listen(port);
 

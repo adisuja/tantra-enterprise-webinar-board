@@ -5,10 +5,10 @@ import segno
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC, OUT, TOOLS = ROOT + '/src', ROOT + '/deck', ROOT + '/tools'
-BOOK = 'https://crm.usetantra.com/book/tantra/ai-revops-strategy-consultation?utm_source=webinar_deck'
+BOOK = 'https://jointantra.com/book'
 # The link printed on the CTA slides. Swap in the short link once it exists, e.g. 'sellwithtantra.com/call'.
-BOOK_SHOW = 'crm.usetantra.com/book/tantra/<br>ai-revops-strategy-consultation'
-PARTS = ('a0', 'a', 'b', 'c', 'd', 'e')
+BOOK_SHOW = 'jointantra.com/book'
+PARTS = ('a0', 'a', 'b', 'f', 'b3', 'g', 'c', 'd', 'e')
 
 def b64(p):
     return base64.b64encode(open(p, 'rb').read()).decode()
@@ -30,7 +30,7 @@ def qr_block():
     d = ''.join(f'M{x} {y}h1v1h-1z' for y, row in enumerate(m) for x, v in enumerate(row) if v)
     b = 2
     return ('<div class="qr-wrap" data-a="zoom" data-d=".5"><div class="qr-corners"><i></i><i></i><i></i><i></i></div>'
-            f'<svg viewBox="{-b} {-b} {n + 2 * b} {n + 2 * b}" shape-rendering="crispEdges" role="img" aria-label="QR code to book your AI RevOps Strategy Consultation">'
+            f'<svg viewBox="{-b} {-b} {n + 2 * b} {n + 2 * b}" shape-rendering="crispEdges" role="img" aria-label="QR code to book an AI Revenue Strategy Call">'
             f'<rect x="{-b}" y="{-b}" width="{n + 2 * b}" height="{n + 2 * b}" fill="#f6f5fc"/><path d="{d}" fill="#14121f"/></svg>'
             '<span class="qr-lbl">Scan to book your call</span><div class="qr-scan"></div></div>')
 
@@ -51,8 +51,8 @@ def lint(page):
 
 def main():
     import subprocess, sys
-    subprocess.run([sys.executable, TOOLS + '/logo3.py'], check=True); subprocess.run([sys.executable, TOOLS + '/r10.py'], check=True)
-    css = '\n'.join(open(f'{SRC}/{f}').read() for f in ('style.css', 'slides.css', 'v3.css', 'light.css', 'r10.css', 'premium.css', 'ios.css'))
+    subprocess.run([sys.executable, TOOLS + '/logo3.py'], check=True); subprocess.run([sys.executable, TOOLS + '/r10.py'], check=True); subprocess.run([sys.executable, TOOLS + '/growthplan.py'], check=True); subprocess.run([sys.executable, TOOLS + '/cases13.py'], check=True); subprocess.run([sys.executable, TOOLS + '/feed.py'], check=True)
+    css = '\n'.join(open(f'{SRC}/{f}').read() for f in ('style.css', 'slides.css', 'v3.css', 'light.css', 'r10.css', 'premium.css', 'ios.css', 'type.css'))
     slides = ''.join(open(f'{SRC}/slides/{p}.html').read() for p in PARTS)
     slides = slides.replace('{{BOOK_SHOW}}', BOOK_SHOW).replace('{{BOOK}}', BOOK).replace('{{QR}}', qr_block()).replace('{{LOGO}}', LOGO)
     n = slides.count('<section class="slide')

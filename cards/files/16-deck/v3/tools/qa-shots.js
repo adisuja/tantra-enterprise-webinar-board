@@ -5,9 +5,9 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const deck = path.resolve(process.argv[2]), out = path.resolve(process.argv[3]); fs.mkdirSync(out, { recursive: true });
 const GSAP = process.argv[4], first = +(process.argv[5] || 1), last = +(process.argv[6] || 999);
 const port = 8800 + Math.floor(Math.random() * 100);
-http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/') p = '/index.html'; const f = path.join(deck, p);
+http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(deck, p);
   if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } let body = fs.readFileSync(f);
-  if (p === '/index.html') body = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + body + '</body></html>';
+  if (p === '/index.html' && !String(body).startsWith('<!doctype')) body = '<!doctype html><html><head><meta charset="utf-8"></head><body>' + body + '</body></html>';
   r.writeHead(200, { 'content-type': p.endsWith('.html') ? 'text/html' : 'image/webp' }); r.end(body); }).listen(port);
 const T = (p, ms, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error('timeout ' + what)), ms))]);
 (async () => {
