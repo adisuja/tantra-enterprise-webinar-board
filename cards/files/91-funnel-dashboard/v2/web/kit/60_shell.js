@@ -128,7 +128,7 @@ function tdFunnelHtml(F){
   const OS=esc(F.os_product||'Front-end offer'), R=F.rows||[], T=F.totals||{}, NT='<span class="na">not tracked</span>';
   const cur=x=>nn(x)?'__KIT_CURRENCY_SYMBOL__'+x.toLocaleString('__KIT_LOCALE__',{maximumFractionDigits:2,minimumFractionDigits:x%1?2:0}):NT;
   const n=x=>nn(x)?f0(x):NT;
-  const pg=k=>r=>r.pages?n(r.pages[k]):NT, snd=r=>{ if(!r.sends) return NT; const s=r.sends; return f0((s.email||0)+(s.whatsapp||0)+(s.sms||0)+(s.linkedin||0))+`<small class="tdf-s">${[['email','email'],['whatsapp','WhatsApp'],['sms','SMS']].filter(([k])=>s[k]).map(([k,l])=>f0(s[k])+' '+l).join(', ')}</small>`; };
+  const pg=k=>r=>r.pages&&r.pages[k]!=null?n(r.pages[k]):NT, snd=r=>{ if(!r.sends) return NT; const s=r.sends; return f0((s.email||0)+(s.whatsapp||0)+(s.sms||0)+(s.linkedin||0))+`<small class="tdf-s">${[['email','email'],['whatsapp','WhatsApp'],['sms','SMS']].filter(([k])=>s[k]).map(([k,l])=>f0(s[k])+' '+l).join(', ')}</small>`; };
   const att=r=>nn(r.attended)?f0(r.attended)+(r.replay?`<small class="tdf-s">${f0(r.live)} live, ${f0(r.replay)} replay</small>`:''):(r.upcoming?'<span class="na">after the session</span>':NT);
   const after=f=>r=>r.upcoming?'<span class="na">after the session</span>':f(r);
   const steps=[
