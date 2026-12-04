@@ -268,7 +268,7 @@ NAV = [('/', 'hub', 'Bonuses'), ('/playbook/', 'playbook', 'Playbook'), ('/libra
 
 def page(title, key, body, css=(), js=(), extra=''):
     nav = ''.join(f'<a href="{h}"{" aria-current=page" if k == key else ""}{f" data-t-cta=bonus_{k}" if k != "hub" else ""}>{esc(n)}</a>' for h, k, n in NAV)
-    name = {'hub': 'Your Webinar Bonuses', 'playbook': 'The B2B RevOps Playbook', 'library': 'The AI Funnel Prompt Library', 'prompts': 'The AI Funnel Prompt Library'}[key]
+    name = {'hub': 'Your Webinar Bonuses', 'playbook': 'The B2B RevOps Playbook', 'library': 'The AI Funnel Prompt Library', 'prompts': 'The AI Funnel Prompt Library', 'gib': 'Get it built for you'}[key]
     links = ''.join(f'<link rel="stylesheet" href="/assets/{c}?v={V}">' for c in ('base.css', *css))
     scripts = ''.join(f'<script src="/assets/{j}?v={V}" defer></script>' for j in ('common.js', *js))
     out = f'''<!doctype html>
@@ -303,11 +303,11 @@ def brand(name, alt, size=22):
     return f'<img class="bl" src="{BRANDS[name]}" alt="{esc(alt)}" width="{size}" height="{size}">'
 
 def promo_bar():
-    """Sticky offer bar on every bonus page (Adi 2026-11-12): live countdown, the Pro price for the first 3 months and the code,
-    always in view. Minimises to a floating pill that keeps the countdown; gone once the deadline passes (?state=expired)."""
+    """Adi 2026-11-27: pricing removed from the bonus pages, so the sticky price/countdown bar is gone too."""
+    return ''
     pro = TP['pro']
     code = TP.get('coupon_code') or ''
-    cta = BL['pro_trial']   # Tantra Pro has no call: straight to the pricing page with the webinar code
+    cta = BL['pro_trial']
     return f"""<aside class="pbar" id="pbar" data-deadline="{TP['deadline_utc']}" aria-label="Webinar offer" hidden>
   <div class="pbar__in">
     <span class="pbar__tag">Webinar offer</span>
@@ -386,29 +386,22 @@ def engine_offer():
         ('Day 3', 'google-gmail', 'Email: last call', 'Then the sequence stops', 'If still no reply'),
     ]
     sq = ''.join(f'<li><span class="sq__d">{d}</span>{brand(lg, "", 20)}<div><b>{t}</b><small>{s}</small></div>{f"<em>{c}</em>" if c else ""}</li>' for d, lg, t, s, c in seq)
-    # Card 72 (Adi 2026-11-13): no separate Enterprise plan; each club has its crest and ™; prices in the visitor's currency.
-    ent, big = TP['enterprise'], TP['club_10m']
-    def prices(m):
-        return ''.join(f'<span data-price="{c}"{" hidden" if i else ""}>{esc(v)}</span>' for i, (c, v) in enumerate((k, v) for k, v in m.items() if not k.startswith('_')))
-    plans = f'''<div class="pls">
-      <a class="pl pl--ent" href="{esc(BL['club_5m'])}" data-t-cta="bonus_club_5m">{club_mark('m5')}<span class="pl__k">Done for you</span><span class="pl__p"><b class="pl__amt">{prices(ent['prices'])}</b> for 6 months. Built, live and backed by the Tantra 10X ROI Guarantee</span><span class="pl__c">Join the $5M ARR Club&#8482;</span></a>
-      <a class="pl pl--ent pl--big" href="{esc(BL['club_10m'])}" data-t-cta="bonus_club_10m">{club_mark('m10')}<span class="pl__k">Done for you, at scale</span><span class="pl__p"><b class="pl__amt">{prices(big['prices'])}</b> for 6 months. For companies going to $10M a year</span><span class="pl__c">Join the $10M ARR Club&#8482;</span></a>
-      <a class="pl pl--club" href="{esc(BL['club_100k'])}" data-t-cta="bonus_club_100k">{club_mark('k100')}<span class="pl__k">Build it with our team</span><span class="pl__p"><b class="pl__amt">{prices(club['prices'])}</b> for 6 months, or {prices(club['monthly']['first'])} then {prices(club['monthly']['then'])} a month</span><span class="pl__c">Join the 100K MRR Club&#8482;</span></a>
-      <a class="pl pl--pro" href="{esc(BL['pro_trial'])}" data-t-cta="bonus_pro_trial"><span class="pl__k">Run it yourself</span><b>Tantra Pro</b><span class="pl__p"><span data-deal><s>${pro['list_usd']}</s> ${pro['price_usd']} a month for the first 3 months, then ${pro['list_usd']}</span><span data-after>${pro['list_usd']} a month</span></span><span class="pl__c">Start {pro['trial_days']} days free</span></a>
-    </div>
-    <p class="pls__help">Not sure which plan fits you? <a href="{esc(BL['strategy_call'])}" data-t-cta="bonus_strategy_call">Book a free strategy call</a> and I will tell you straight.</p>'''
-    return f'''<section class="eng" id="engine" data-block="engine" data-deadline="{TP['deadline_utc']}" aria-labelledby="eng-h">
+    # Adi 2026-11-27: pricing removed from the bonuses page. The four ways to get it built live on their own page,
+    # opened in a new tab so the bonus hub stays open behind it.
+    plans = f'''<div class="gibcta">
+      <a class="gibcta__btn" href="/get-it-built/" target="_blank" rel="noopener" data-t-cta="bonus_get_it_built">See the four ways<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4L10 14M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <p class="gibcta__help">Opens in a new tab. Not sure which fits you? <a href="{esc(BL['strategy_call'])}" target="_blank" rel="noopener" data-t-cta="bonus_strategy_call">Book a free strategy call</a> and I will tell you straight.</p>
+    </div>'''
+    return f'''<section class="eng" id="engine" data-block="engine" aria-labelledby="eng-h">
     <div class="eng__top">
       <p class="eng__badge">Bonus 04 · Webinar attendees only</p>
-      <div class="cd" data-deal aria-live="off"><p class="cd__l">This offer ends in</p><div class="cd__row"><span><b data-cd="d">03</b><i>days</i></span><span><b data-cd="h">00</b><i>hours</i></span><span><b data-cd="m">00</b><i>min</i></span><span><b data-cd="s">00</b><i>sec</i></span></div><p class="cd__w">{esc(TP['deadline_label'])}</p></div>
     </div>
     <div class="eng__hero">
       <div>
-        <h2 id="eng-h">The engine that filled this webinar is yours. <span>Free for {pro['trial_days']} days.</span></h2>
-        <p class="eng__lead">Email, LinkedIn, WhatsApp and cold calendar invites, run from one place, with every registrant followed up on autopilot. <span data-deal>Start before the timer hits zero and you pay <b>${pro['price_usd']} a month for the first 3 months, then ${pro['list_usd']}</b>.</span><span data-after>Start free today, then <b>${pro['list_usd']} a month</b>. Cancel any time.</span></p>
-        <div class="eng__cta"><a class="btn btn--primary btn--lg" href="{esc(BL['plans'])}" data-t-cta="bonus_plans">See the Tantra plans</a><a class="eng__alt" href="{esc(BL['pro_trial'])}" data-t-cta="bonus_pro_trial">Start my {pro['trial_days']}-day free trial</a></div>
+        <h2 id="eng-h">The engine that filled this webinar is yours.</h2>
+        <p class="eng__lead">Email, LinkedIn, WhatsApp and cold calendar invites, run from one place, with every registrant followed up on autopilot.</p>
+        <div class="eng__cta"><a class="btn btn--primary btn--lg" href="/get-it-built/" target="_blank" rel="noopener" data-t-cta="bonus_get_it_built">See how to get it built</a><a class="eng__alt" href="{esc(BL['pro_trial'])}" target="_blank" rel="noopener" data-t-cta="bonus_pro_trial">Or start a free trial of Tantra Pro</a></div>
       </div>
-      <div class="price"><p class="price__k"><span data-deal>Tantra Pro, webinar price</span><span data-after>Tantra Pro</span></p><p class="price__n"><s data-deal>${pro['list_usd']}</s><b data-deal>${pro['price_usd']}</b><b data-after>${pro['list_usd']}</b><small data-deal>/month</small><small data-after>/month</small></p><p class="price__off"><span data-deal>${pro['price_usd']} a month for the first 3 months, then ${pro['list_usd']} · </span>{pro['trial_days']} days free · cancel any time</p>{f'<p class="price__code" data-deal>Code <code>{esc(TP["coupon_code"])}</code></p>' if TP.get('coupon_code') else ''}</div>
     </div>
 
     <div class="blk"><p class="blk__k">01 · Omnichannel outreach</p><h3>Every channel your buyers live in, from one engine</h3>
@@ -440,14 +433,8 @@ def engine_offer():
         </div>
       </div></div>
 
-    <div class="blk blk--plans"><p class="blk__k">Choose how you want it built</p><h3>Four ways to get it built<span data-deal>, at webinar prices until the timer ends</span></h3>{plans}</div>
-  </section>
-  <script>
-  (function(){{var s=document.getElementById('engine'),end=Date.parse(s.dataset.deadline),q=function(k){{return s.querySelector('[data-cd='+k+']');}},p=function(n){{return (n<10?'0':'')+n;}};
-  function t(){{var ms=end-Date.now();if(/[?&]state=expired/.test(location.search))ms=-1;if(ms<=0){{s.classList.add('is-over');return;}}
-  q('d').textContent=p(Math.floor(ms/864e5));q('h').textContent=p(Math.floor(ms/36e5)%24);q('m').textContent=p(Math.floor(ms/6e4)%60);q('s').textContent=p(Math.floor(ms/1e3)%60);}}
-  t();setInterval(t,1000);}})();
-  </script>'''
+    <div class="blk blk--plans"><p class="blk__k">Get it built for you</p><h3>Would you like to get it built for you?</h3>{plans}</div>
+  </section>'''
 
 def hub():
     body = f'''<main id="main" class="hub"><div class="hub__in">
@@ -516,8 +503,105 @@ def prompts_page(prompts, data):
 </main>'''
     return page('The AI prompts', 'prompts', body, css=['library.css'])
 
+def get_it_built():
+    """Adi 2026-11-27: the four ways to get it built, stacked on their own page, no prices.
+    Linked from the bonus hub and the engine section; opens in a new tab so the bonus page stays open behind it."""
+    offerings = [
+        ('pro', 'Run it yourself',        'Tantra Pro',                BL['pro_trial'], 'bonus_pro_trial',
+         'The same Tantra platform that runs this funnel, in your hands, run by you and your team.',
+         ['The full Tantra Outreach OS: email, LinkedIn, WhatsApp and cold calendar invites', 'Every webinar follow-up sequence, ready to run', 'Custom sequences you design step by step', 'Up to two accounts, WhatsApp and email support'],
+         'Start a free trial of Tantra Pro'),
+        ('k100','Build it with our team', 'The Tantra 100K MRR Club',  BL['club_100k'], 'bonus_club_100k',
+         'A weekly build call with our team, so your own team ships the funnel beside us.',
+         ['A weekly group coaching call with our team', 'Four 15-minute private slots members book each week', 'The full Tantra Academy course and community', 'Your team ships the funnel, we guide every step'],
+         'Join the 100K MRR Club'),
+        ('m5',  'Done for you',           'The Tantra $5M ARR Club',   BL['club_5m'],   'bonus_club_5m',
+         'The whole funnel built, launched and run by our team, backed by the Tantra 10X ROI Guarantee.',
+         ['We build the entire funnel for you, end to end', 'Live traffic, nurture, booked calls and follow-up on autopilot', 'A dedicated Tantra operator on your account', 'Backed by the Tantra 10X ROI Guarantee'],
+         'Join the $5M ARR Club'),
+        ('m10', 'Done for you, at scale', 'The Tantra $10M ARR Club',  BL['club_10m'],  'bonus_club_10m',
+         'The $5M ARR Club, at the scale a company going to $10M a year needs.',
+         ['Everything in the $5M ARR Club, built for scale', 'A senior Tantra pod on your account', 'Multi-brand and multi-market setups', 'Backed by the Tantra 10X ROI Guarantee'],
+         'Join the $10M ARR Club'),
+    ]
+    def mark(k):
+        if k == 'pro':
+            return (f'<span class="gib-mark gib-mark--pro">'
+                    f'<img src="/assets/img/tantra-mark-white.png?v={V}" alt="" width="44" height="30">'
+                    f'<img src="/assets/img/tantra-word-white.png?v={V}" alt="Tantra" height="14">'
+                    f'<em>Pro</em>'
+                    f'</span>')
+        return club_mark(k, size=72)
+    def feats(items):
+        return ''.join(f'<li><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>{esc(f)}</span></li>' for f in items)
+    cards = ''.join(f'''
+      <article class="gib-card gib-card--{tone}">
+        <div class="gib-card__crest">{mark(tone)}</div>
+        <p class="gib-card__k">{esc(kicker)}</p>
+        <h2>{esc(name)}</h2>
+        <p class="gib-card__lead">{esc(lead)}</p>
+        <ul class="gib-card__feats">{feats(items)}</ul>
+        <a class="gib-card__cta gib-card__cta--{tone}" href="{esc(href)}" target="_blank" rel="noopener" data-t-cta="{data_t}">{esc(cta)}<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M5 12h14M13 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </article>''' for (tone, kicker, name, href, data_t, lead, items, cta) in offerings)
+    body = f'''<main id="main" class="gib"><div class="gib__in">
+  <header class="gib__head">
+    <p class="gib__k">Choose how you want it built</p>
+    <h1>Four ways to get it built</h1>
+    <p class="gib__lead">From done-for-you to run-it-yourself. Pick the one that fits where your company is today and book a call with our team, or start a trial and run it yourself.</p>
+  </header>
+  <section class="gib__list">{cards}</section>
+  <footer class="gib__foot">
+    <p>Not sure which fits you? <a href="{esc(BL['strategy_call'])}" target="_blank" rel="noopener" data-t-cta="bonus_strategy_call">Book a free strategy call</a> and I will tell you straight.</p>
+  </footer>
+</div></main>
+<style>
+.gib {{ padding: clamp(32px, 6vw, 72px) 24px clamp(48px, 8vw, 96px); background: radial-gradient(70% 55% at 50% 0%, rgba(109, 74, 255, .18), transparent 65%), #0b0d12; min-height: 100vh; }}
+.gib__in {{ max-width: 960px; margin: 0 auto; }}
+.gib__head {{ text-align: center; margin-bottom: clamp(32px, 5vw, 56px); }}
+.gib__k {{ margin: 0 0 14px; font-size: 12px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #a78bfa; }}
+.gib__head h1 {{ margin: 0 0 16px; font-size: clamp(34px, 5vw, 52px); line-height: 1.05; letter-spacing: -.035em; color: #fff; }}
+.gib__head .gib__lead {{ margin: 0 auto; max-width: 620px; font-size: clamp(16px, 1.6vw, 18px); line-height: 1.55; color: #aab1be; }}
+.gib__list {{ display: grid; gap: 20px; }}
+.gib-card {{ position: relative; padding: clamp(28px, 4vw, 44px); border-radius: 26px; background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .015)); border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 30px 80px -40px rgba(0, 0, 0, .9), inset 0 1px 0 rgba(255, 255, 255, .05); }}
+.gib-card::before {{ content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(140deg, rgba(255, 255, 255, .18), transparent 40%, transparent 60%, rgba(109, 74, 255, .25)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }}
+.gib-card__crest {{ margin-bottom: 18px; }}
+.gib-card__k {{ margin: 0 0 10px; font-size: 12px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: #a78bfa; }}
+.gib-card h2 {{ margin: 0 0 12px; font-size: clamp(26px, 3.4vw, 34px); line-height: 1.1; letter-spacing: -.025em; color: #fff; }}
+.gib-card__lead {{ margin: 0 0 22px; font-size: clamp(15px, 1.5vw, 17px); line-height: 1.55; color: #c9cdd8; max-width: 640px; }}
+.gib-card__feats {{ list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 10px; }}
+@media (min-width: 720px) {{ .gib-card__feats {{ grid-template-columns: 1fr 1fr; column-gap: 24px; }} }}
+.gib-card__feats li {{ display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; font-size: 14.5px; line-height: 1.5; color: #aab1be; }}
+.gib-card__feats li svg {{ margin-top: 3px; color: #a78bfa; }}
+.gib-card__cta {{ display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 14px; background: #6d4aff; color: #fff; font-size: 15px; font-weight: 700; text-decoration: none; transition: transform .18s, box-shadow .18s, background .18s; }}
+.gib-card__cta:hover {{ transform: translateY(-2px); box-shadow: 0 16px 40px -14px rgba(109, 74, 255, .7); background: #7d5bff; }}
+.gib-card__cta svg {{ transition: transform .18s; }}
+.gib-card__cta:hover svg {{ transform: translateX(3px); }}
+.gib-card--m5 {{ background: linear-gradient(180deg, rgba(245, 199, 107, .12), rgba(255, 255, 255, .015)); border-color: rgba(245, 199, 107, .3); }}
+.gib-card--m5 .gib-card__k {{ color: #f5c76b; }}
+.gib-card--m5 .gib-card__feats li svg {{ color: #f5c76b; }}
+.gib-card__cta--m5 {{ background: linear-gradient(180deg, #ffe2a3, #f5c76b); color: #2a1d05; }}
+.gib-card__cta--m5:hover {{ background: linear-gradient(180deg, #ffe8b5, #f3cd7a); box-shadow: 0 16px 40px -14px rgba(245, 199, 107, .55); }}
+.gib-card--m10 {{ background: linear-gradient(180deg, rgba(226, 232, 240, .08), rgba(245, 199, 107, .05)); border-color: rgba(226, 232, 240, .25); }}
+.gib-card--m10 .gib-card__k {{ color: #e2e8f0; letter-spacing: .22em; }}
+.gib-card--m10 .gib-card__feats li svg {{ color: #f5c76b; }}
+.gib-card__cta--m10 {{ background: linear-gradient(180deg, #f5f7fb, #cbd5e1); color: #0b0d12; }}
+.gib-card__cta--m10:hover {{ background: linear-gradient(180deg, #ffffff, #dfe5ee); box-shadow: 0 16px 40px -14px rgba(226, 232, 240, .55); }}
+.gib-card--k100 {{ background: linear-gradient(180deg, rgba(109, 74, 255, .14), rgba(255, 255, 255, .015)); border-color: rgba(167, 139, 250, .35); }}
+.gib-card--pro .gib-card__k {{ color: #e7e9ef; }}
+.gib-mark {{ display: inline-flex; align-items: center; gap: 10px; padding: 12px 18px; height: 72px; border-radius: 20px; background: linear-gradient(140deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03)); border: 1px solid rgba(255, 255, 255, .16); color: #fff; font-family: Inter, system-ui, sans-serif; box-shadow: 0 12px 30px -14px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .08); }}
+.gib-mark--pro img:first-child {{ height: 30px; width: auto; }}
+.gib-mark--pro img:nth-child(2) {{ height: 13px; width: auto; margin-left: 2px; }}
+.gib-mark--pro em {{ font-style: normal; margin-left: 8px; padding: 4px 10px; border-radius: 999px; background: rgba(167, 139, 250, .22); color: #c4b5fd; font-size: 11px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; }}
+.gib__foot {{ margin-top: clamp(32px, 5vw, 56px); text-align: center; }}
+.gib__foot p {{ margin: 0; font-size: 15px; color: rgba(255, 255, 255, .72); }}
+.gib__foot a {{ color: #a78bfa; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }}
+.gib__foot a:hover {{ color: #c4b5fd; }}
+</style>'''
+    return page('Get it built for you', 'gib', body, css=['hub.css'])
+
+
 def main():
-    for d in ('playbook', 'library', 'prompts'): (SITE / d).mkdir(parents=True, exist_ok=True)
+    for d in ('playbook', 'library', 'prompts', 'get-it-built'): (SITE / d).mkdir(parents=True, exist_ok=True)
     for f in SRC.glob('*.*'): shutil.copy(f, SITE / 'assets' / f.name)
     data = library_data()
     data['prompts'] = load_prompts()
@@ -528,6 +612,7 @@ def main():
     (SITE / 'library' / 'index.html').write_text(library_page(data))
     (SITE / 'library' / 'data.json').write_text(json.dumps(data, ensure_ascii=False))
     (SITE / 'prompts' / 'index.html').write_text(prompts_page(data['prompts'], data))
+    (SITE / 'get-it-built' / 'index.html').write_text(get_it_built())
     (SITE / '404.html').write_text(page('Not found', 'hub', '<main id="main" class="hub"><div class="hub__in"><h1>That page does not exist.</h1><p><a href="/">Back to your bonuses</a></p></div></main>', css=['hub.css']))
     bad = [k for k, v in data['prompts']['types'].items() if DASH.search(v['prompt'])] + (['setup'] if DASH.search(data['prompts']['setup']) else [])
     if bad: raise SystemExit('dash in prompts: ' + ', '.join(bad))

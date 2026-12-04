@@ -4,7 +4,6 @@
   "pages": ["/", "/thank-you/", "/funnelos/", "/confirmation/", "/calculator/", "/recording/", "/tantra-plans/"],
   "funnel_map": "https://tantra-funnel-map.growthcluborg.workers.dev/",
   "dashboard_funnel": "enterprise-webinar",
-  "dashboard_v2_funnel": "fn_4d173d7e3adb4d6db60a",
   "webinarjam": {
     "_about": "The webinar ID, hash and slug come from deliverables/46-funnel-domain/worker/wrangler.jsonc vars (WJ_WEBINAR_ID, WJ_HASH, WJ_SLUG).",
     "min_future_sessions": 4
@@ -12,7 +11,6 @@
   "cloudflare": {
     "account_id": "e51d1fda77a8f98fb670b2c106bd8a33",
     "dashboard_db": "0efe3e93-0c7c-4557-a5bc-da54416ed6eb",
-    "dashboard_v2_db": "d7f3d198-801f-4239-a8f7-b70c9c0ebc26",
     "registrations_db": "1dc18123-4492-4d77-80bc-52a4234dd2ab"
   },
   "crm": {
