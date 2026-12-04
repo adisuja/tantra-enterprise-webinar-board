@@ -225,7 +225,7 @@ def main():
     js += "export const LINKS = " + json.dumps(rows, indent=1) + ";\n"
     js += "export const DOMAINS = " + json.dumps(domains, indent=1) + ";\n"
     js += "export const MAILERS = " + json.dumps(senders, indent=1) + ";\n"
-    for bad in ("—", "–"):
+    for bad in ("\u2014", "\u2013"):
         if bad in js: raise SystemExit("dash in links.js")
     (HERE / "src/links.js").write_text(js)
     print("wrote", HERE / "src/links.js", len(rows), "links", len(senders), "senders")
