@@ -213,7 +213,7 @@ Slice 3: call funnel template (outreach to booked call to won) and custom stage 
 <li>Content engine numbers stay "Unavailable" until a token is saved. LinkedIn numbers need the engine batch ids listed in Settings.</li>
 <li>Replay views are not tracked yet (no replay room). Call shows are only known when a deal is moved to Showed.</li>
 <li>Cloudflare Zaraz (Google Analytics) and Web Analytics are switched on for the whole usetantra.com zone and inject themselves into this page. The page's security policy stops them sending data, but they should be switched off for dashboard.usetantra.com in the Cloudflare dashboard.</li>
-</ul></div></details><details class="doc"><summary>v2/README.md</summary><div class="md"><h1>Tantra Funnels v2 (card 91): live at https://dashboard.usetantra.com</h1>
+</ul></div></details><details class="doc"><summary>v2/README.md</summary><div class="md"><h1>Tantra Funnels v2 (card 91): live at https://dashboard.jointantra.com</h1>
 <p>The dashboard kit's design and model, for many brands, many funnels per brand and any mix of tools.</p>
 <h2>What you get</h2>
 <ul>
@@ -231,15 +231,25 @@ Slice 3: call funnel template (outreach to booked call to won) and custom stage 
 <pre><code class="language-bash">cd deliverables/91-funnel-dashboard/v2/worker &amp;&amp; npm install &amp;&amp; npx wrangler deploy
 </code></pre>
 <p>From a cloud session the deploy uses the proxy-injected token: <code>CLOUDFLARE_API_TOKEN=proxy-injected npx wrangler deploy</code>. D1: <code>tantra-dashboard-v2</code> (own store), plus <code>tantra-webinar-registrations</code> and <code>tantra-crm</code> read with SELECT only, and <code>tantra-dashboard</code> (binding <code>CHECKS</code>, the weekly cycle's <code>cycle_checks</code> runs, SELECT only) for the Weekly checks panel on the Overview (<code>GET /api/checks?funnel=&lt;id&gt;</code>). Secrets: <code>DASH_PASSWORD</code>, <code>SESSION_SECRET</code>, <code>ENC_KEY</code>.</p>
-<pre><code class="language-bash">node --test test/checks.test.mjs test/connectors/a.test.mjs test/connectors/b.test.mjs test/connectors/c.test.mjs
+<pre><code class="language-bash">node --test test/checks.test.mjs test/connectors/a.test.mjs test/connectors/b.test.mjs test/connectors/c.test.mjs test/funnel.test.mjs
 </code></pre>
 <pre><code class="language-bash">node test/parity/run.mjs
 </code></pre>
-<pre><code class="language-bash">NODE_PATH=$(npm root -g) node test/qa.cjs https://dashboard.usetantra.com &lt;password file&gt; &lt;screenshot dir&gt;
+<pre><code class="language-bash">NODE_PATH=$(npm root -g) node test/qa.cjs https://dashboard.jointantra.com &lt;password file&gt; &lt;screenshot dir&gt;
 </code></pre>
 <p>Results on 14 Nov: 102 of 102 connector tests, parity PASS on all six fixtures, 384 of 384 browser checks (every view and webinar tab at 1470 and 500 px, light and dark, hub pages, switcher, themes, connect buttons, recap). <code>test/e2e-local.mjs</code> runs the Tantra sources through the whole chain without the Worker; <code>test/seed-live.mjs</code> creates the Tantra brand, funnel and connections on a fresh deploy (keys from files, never printed).</p>
 <h2>Tantra numbers (12 Nov session), checked against the raw data</h2>
 <p>97 registered (WebinarJam people, team and test addresses excluded), 36 attended live (37.1%), the CRM's own record agrees (97 and 36). 46 of the 97 were added in a bulk import, 27 signed up on WebinarJam's page, 24 came through calendar invites. On 14 Nov at 22:30 UTC, 88 of the 12 Nov registrants were re-registered into the 19 Nov session within six minutes, so the next session already shows 93.</p>
+<h2>Funnel end to end (23 Nov 2026)</h2>
+<p>The Overview carries a <strong>Funnel end to end</strong> panel: per session and in total, registration page visitors, people registered (each person once in the total), upsell page visitors, RevOps OS purchases, confirmation page visitors, attended (live and replay), surveys, offer clicks, recording page visitors, calls, customers, revenue, messages sent, cost and cost per registration, plus registration page visitors by UTM source and the open sales pipeline. Sources: the WebinarJam webhooks (<code>tantra_webinar</code>), the CRM (<code>tantra_crm</code>: deals, bookings, payments, messages, offer link clicks, surveys, costs, FX rates) and the CRM tracking table (<code>tantra_tracking</code>: page views, registration sources, messages sent).</p>
+<ul>
+<li>Offer clicks count only offer links (<code>link_campaigns</code>: campaign slugs, <code>slug:placement</code>, <code>*</code> wildcards or a piece of the destination; the Tantra list is <code>OFFER_LINKS</code> in <code>test/seed.mjs</code>), from the session start until the next session.</li>
+<li>Money is converted into the funnel currency: the CRM's own reporting amount, then <code>trk_fx_rates</code>, then the funnel's <code>fx_rates</code> (ECB rates of 20 Nov 2026, because <code>trk_fx_rates</code> is empty).</li>
+<li>Test people are left out by address piece or by first name (<code>first_name:qa</code> in the brand's <code>exclude_patterns</code>).</li>
+<li>Booking slugs also take the CRM's per-user copies (<code>evaluation-call</code> takes <code>evaluation-call-36d5</code>).</li>
+<li>Costs dated to a session (messaging, entered costs) become that session's cost (<code>Period: W&lt;n&gt;</code>), so the kit's cost cell and cost per registration fill in.</li>
+<li>The kit's labels name no other client's tools (<code>worker/src/kit/labels.js</code>; the parity test applies the same map to the Python).</li>
+</ul>
 <h2>Known gaps</h2>
 <ul>
 <li>Calendar invites and RSVPs need the Tantra app key (Integrations, Tantra app).</li>
@@ -247,7 +257,7 @@ Slice 3: call funnel template (outreach to booked call to won) and custom stage 
 <li>Some connectors were written without a live account to test against (field names noted in each file); they read defensively and show unknown values as unavailable, never 0.</li>
 <li>Cloudflare Zaraz and Web Analytics still inject trackers on usetantra.com; the page's nonce policy blocks them. Switching them off for this hostname is a dashboard setting.</li>
 </ul></div></details><details class="doc"><summary>v2/ARCHITECTURE_V2.md</summary><div class="md"><h1>Funnel dashboard v2: architecture</h1>
-<p>Goal: the dashboard kit's design and model (the page at dashboard.fintechcirclepro.com), running on Cloudflare at dashboard.usetantra.com, for many brands, many funnels per brand, and any mix of software a client uses.</p>
+<p>Goal: the dashboard kit's design and model (the page at dashboard.fintechcirclepro.com), running on Cloudflare at dashboard.jointantra.com, for many brands, many funnels per brand, and any mix of software a client uses.</p>
 <h2>Layers</h2>
 <pre><code> Providers (read only)          Connectors                 Dataset store            Assembler                 Kit model             Page
  Instantly, HubSpot, Stripe ──▶ connectors/&lt;id&gt;.js  ──▶  D1 datasets table   ──▶ funnels/assemble.js ──▶ kit/build_model.js ──▶ kit UI (intel/command port)
@@ -327,4 +337,1417 @@ Slice 3: call funnel template (outreach to booked call to won) and custom stage 
 </tbody>
 </table>
 <h2>Rules carried from the kit</h2>
-<p>Unavailable is never 0. People are counted once. Attendance is distinct people, never live + replay. Sales from an event are "so far" until it is <code>maturity_days</code> old. Sources that disagree by more than 5% are flagged. Last good data stays on screen when a source fails. The page shows aggregates only.</p></div></details><details class="doc"><summary>Files for import or upload (33)</summary><ul class="files"><li><a href="cards/files/91-funnel-dashboard/public/app.js" target="_blank" rel="noopener">public/app.js</a></li><li><a href="cards/files/91-funnel-dashboard/public/apple-touch-icon.png" target="_blank" rel="noopener">public/apple-touch-icon.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/favicon.png" target="_blank" rel="noopener">public/favicon.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/index.html" target="_blank" rel="noopener">public/index.html</a></li><li><a href="cards/files/91-funnel-dashboard/public/login.html" target="_blank" rel="noopener">public/login.html</a></li><li><a href="cards/files/91-funnel-dashboard/public/login.js" target="_blank" rel="noopener">public/login.js</a></li><li><a href="cards/files/91-funnel-dashboard/public/tantra-mark-ink.png" target="_blank" rel="noopener">public/tantra-mark-ink.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/tantra-mark.png" target="_blank" rel="noopener">public/tantra-mark.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/tantra-word-ink.png" target="_blank" rel="noopener">public/tantra-word-ink.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/tantra-word-white.png" target="_blank" rel="noopener">public/tantra-word-white.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/themes.js" target="_blank" rel="noopener">public/themes.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/apple-touch-icon.png" target="_blank" rel="noopener">v2/web/img/apple-touch-icon.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/empty-funnels.jpg" target="_blank" rel="noopener">v2/web/img/empty-funnels.jpg</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/favicon.png" target="_blank" rel="noopener">v2/web/img/favicon.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/integrations.jpg" target="_blank" rel="noopener">v2/web/img/integrations.jpg</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/login-art.jpg" target="_blank" rel="noopener">v2/web/img/login-art.jpg</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/00_head.html" target="_blank" rel="noopener">v2/web/kit/00_head.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/10_core.js" target="_blank" rel="noopener">v2/web/kit/10_core.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/15_scrub.js" target="_blank" rel="noopener">v2/web/kit/15_scrub.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/16_esc.js" target="_blank" rel="noopener">v2/web/kit/16_esc.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/20_charts.js" target="_blank" rel="noopener">v2/web/kit/20_charts.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/30_programme.js" target="_blank" rel="noopener">v2/web/kit/30_programme.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/40_workspace.js" target="_blank" rel="noopener">v2/web/kit/40_workspace.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/50_chrome.js" target="_blank" rel="noopener">v2/web/kit/50_chrome.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/60_shell.js" target="_blank" rel="noopener">v2/web/kit/60_shell.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/99_tail.html" target="_blank" rel="noopener">v2/web/kit/99_tail.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/login.html" target="_blank" rel="noopener">v2/web/login.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/login.js" target="_blank" rel="noopener">v2/web/login.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/hub.js" target="_blank" rel="noopener">v2/web/pages/hub.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/recap.html" target="_blank" rel="noopener">v2/web/pages/recap.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/worker/package.json" target="_blank" rel="noopener">v2/worker/package.json</a></li><li><a href="cards/files/91-funnel-dashboard/worker/package-lock.json" target="_blank" rel="noopener">worker/package-lock.json</a></li><li><a href="cards/files/91-funnel-dashboard/worker/package.json" target="_blank" rel="noopener">worker/package.json</a></li></ul></details>
+<p>Unavailable is never 0. People are counted once. Attendance is distinct people, never live + replay. Sales from an event are "so far" until it is <code>maturity_days</code> old. Sources that disagree by more than 5% are flagged. Last good data stays on screen when a source fails. The page shows aggregates only.</p></div></details><details class="doc"><summary>v2/CALL_2026_12_05_IMMANUAL_FEEDBACK.md</summary><div class="md"><h1>Ideation call with Immanual Shalu, 5 Dec 2026 01:39 IST (13 min)</h1>
+<p>Source: Google Meet recording "rqy-nxuo-vet (2026-12-05 01:39 GMT+5:30).mp4" in the team@growthclubpro.com Drive (Meet folder "rqy-nxuo-vet - 2026/12/05 01:39 IST"), with Gemini notes beside it. Gemini kept only the English. The Malayalam part (06:20 to 12:30) was transcribed with ElevenLabs Scribe and translated below. 00:00 to 06:20 is Adithya walking through the Control Panel in English (traffic, landing, multi-channel, conversion, pipelines, 52-week nurture), then asking what Immanual thinks of the interface for clients inside the main Tantra CRM.</p>
+<p>Screen shared: the Control Panel (dashboard.jointantra.com/control), then at 10:00 the funnel map in the main CRM (crm.usetantra.com, Funnels &gt; Tantra Enterprise Webinar &gt; Map, "Setup 53%, 34 of 64").</p>
+<h2>Translation (A = Adithya, I = Immanual)</h2>
+<ul>
+<li><strong>06:20 A:</strong> We'll introduce this inside the app as a funnels feature. The work goes on either way. Can you hear me?</li>
+<li><strong>06:34 I:</strong> I can hear you and see everything. Even as you explained it, I can't see it all as one thing. You know how a folder shows in an IDE, as a tree? I can't see the whole thing together like that. Not "shrinking": a folder's closed view and open view, you get it? It needs a view where all of this is visible at once, closed. Right now you only find out by scrolling this far down. You understand it because you built it. How will a user? How will a user know there are this many stages and they have to scroll down?</li>
+<li><strong>07:49 A:</strong> When it first opens, the view you see would be like the thing above the head in the Tantra logo.</li>
+<li><strong>08:03 A:</strong> In this design we configure nodes. Like a whiteboard: when you zoom in there will be each of these nodes for different types of...</li>
+<li><strong>08:14 I:</strong> No zooming. Design it as click to expand. Otherwise, as now, everything is in expanded view. That's the word I was looking for: it's sitting in the expanded view.</li>
+<li><strong>08:32 I:</strong> It needs a view that shows everything together, not expanded. Right now it's like taking a user and dropping them in the middle of the sea.</li>
+<li><strong>08:46 I:</strong> They can get confused. You have to ease them into it.</li>
+<li><strong>08:56 I:</strong> So it should be a condensed view that expands.</li>
+<li><strong>09:06 I:</strong> Right now everything is expanded. To use it like this a user would have to sit with it for at least a week. What incentive do they have to sit through that? After a while they'll decide it doesn't work and they can't use it. This is the onboarding: it needs cleaning up.</li>
+<li><strong>09:45 A:</strong> I agree. What I first set out to build was this structure (the CRM funnel map), a node structure. Here we configure domains, then sending domains or sending accounts, which need connecting. So it goes node by node, step by step.</li>
+<li><strong>10:42 I:</strong> It's still like walking around in GTA 6. There should be a path to follow.</li>
+<li><strong>10:51 A:</strong> Understood. This is the next version after it, but I get it: it needs to be far simpler.</li>
+<li><strong>10:59 I:</strong> It's an open world right now: you can go anywhere. It should be a path, a condensed view, and from there you expand and go through each one. As you scroll down, the traffic generation engine is stage one; further down there's stage two, that number...</li>
+<li><strong>11:29 I:</strong> That number is the only thing telling you these are different stages. It has to be visual. Make the UI condense all of this into one view: stages 1, 2, 3 and the rest. Even bars are fine. Nothing else visible. It expands only when you click. That's how anyone does it.</li>
+<li><strong>12:04 I:</strong> Click to expand. Going straight into the fully exploded view is not good for user onboarding.</li>
+<li><strong>12:19 A:</strong> Got it, that's right. <strong>I:</strong> That's all I have from a quick look.</li>
+</ul>
+<p>(12:30 to the end: goodbyes, left out.)</p>
+<h2>What he said, in one line each</h2>
+<ol>
+<li>Open on a condensed, closed view of the whole funnel (like a folder tree), not the expanded grid.</li>
+<li>Stages must be obvious visually, not only by their number; bars per stage are fine.</li>
+<li>Click to expand, never zoom.</li>
+<li>Give a path to follow, not an open world.</li>
+<li>As it is, a new user needs about a week to learn it and will give up: the onboarding needs cleaning up.</li>
+</ol>
+<p>Every point is about user experience and onboarding. He gave no feedback on the data, channels, metrics or the funnel itself.</p></div></details><details class="doc"><summary>v2/METRIC_AUDIT_2026_12_05.md</summary><div class="md"><h1>Control Panel metric audit (dashboard.jointantra.com/control)</h1>
+<p>Read-only audit, 2026-12-05. Live snapshot built 2026-12-04T20:42Z (SNAP_V 9), plus the per-webinar view for 2026-12-03.</p>
+<p>Paths used below:
+- <code>W</code> = /Users/adithyamurali/tantra-enterprise-webinar/deliverables/91-funnel-dashboard/v2/worker/src
+- <code>F</code> = /Users/adithyamurali/tantra-enterprise-webinar/deliverables/91-funnel-dashboard/v2/web/pages/control.js
+- <code>C</code> = CRM crm-worker/src (origin/main, extracted to /tmp/cpx/crm/tantra-backend-v2/crm-worker/src)</p>
+<p>Stages are 1 Reach, 2 Landing and registration, 3 Nurture (pre-session), 4 Convert (session), 5 Pipeline and sales, 6 Growth (post-session and re-invite).</p>
+<p>Live totals (all webinars): reached 202,479; invites 200,708; calendar yes 1,538; LinkedIn prospects 1,771 (replied 46); reg 1,291 (RSVP 1,156, page 107, direct 28); due 1,270; live 91; replay 51; missed 1,128; booked 7; bought 0; revenue 0 INR; CRM page visits 628; REG page sign-ups 122; surveys 53.</p>
+<hr />
+<h2>A. Metrics shown in the frontend</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Metric (label)</th>
+<th>Where shown (stage / node)</th>
+<th>Source</th>
+<th>Computation</th>
+<th>Benchmark / target</th>
+<th>Bug</th>
+<th>Ref</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1</td>
+<td>People reached</td>
+<td>Status bar</td>
+<td><code>model.totals.reached</code></td>
+<td>sum of calendar sent + LinkedIn prospects + content</td>
+<td>none</td>
+<td>none</td>
+<td>F:696-706, W/control.js:572</td>
+</tr>
+<tr>
+<td>A2</td>
+<td>Landing page visits by people</td>
+<td>Status bar</td>
+<td><code>TR.events.landing_page_viewed</code></td>
+<td>all trk hosts summed</td>
+<td>none</td>
+<td>Counts every host (webinar.sellwithtantra.com 17,314, crm-api, coaching): 24,120 vs 628 real webinar visitors</td>
+<td>F:696-706, W/traffic.js:71</td>
+</tr>
+<tr>
+<td>A3</td>
+<td>Registrations</td>
+<td>Status bar</td>
+<td><code>totals.reg</code></td>
+<td>RSVP + page + direct deals</td>
+<td>none</td>
+<td>none</td>
+<td>F:696-706, W/control.js:572</td>
+</tr>
+<tr>
+<td>A4</td>
+<td>SUR + verdict chip</td>
+<td>Status bar</td>
+<td><code>totals.reg / totals.reached</code></td>
+<td>ratio vs CRM SUR band</td>
+<td>BENCH SUR (C funnelMvp/equationBenchmarks.ts)</td>
+<td>Denominator is all reach incl. LinkedIn and content; benchmark is per invite</td>
+<td>F:696-706</td>
+</tr>
+<tr>
+<td>A5</td>
+<td>Calls booked + BR</td>
+<td>Status bar</td>
+<td><code>totals.booked</code> (7), BR = booked / live</td>
+<td>ratio</td>
+<td>BENCH BR 5.8%</td>
+<td>Disagrees with pl_web (5), pl_sales Call Booked (3), CRM CB/LBR (0)</td>
+<td>F:696-706, W/control.js:117</td>
+</tr>
+<tr>
+<td>A6</td>
+<td>Revenue</td>
+<td>Status bar</td>
+<td><code>totals.revenue</code></td>
+<td>sum of won deal values</td>
+<td>goal</td>
+<td>currency INR, goal shown in USD</td>
+<td>F:696-706</td>
+</tr>
+<tr>
+<td>A7</td>
+<td>Goal and gap</td>
+<td>Goal box</td>
+<td>localStorage or $100,000</td>
+<td>goal minus revenue</td>
+<td>hard-coded 100k</td>
+<td>Ignores <code>cp.revenue_target.monthly</code></td>
+<td>F:541-548, F:707</td>
+</tr>
+<tr>
+<td>A8</td>
+<td>Stage header terms (first 4 with a value)</td>
+<td>Every stage header</td>
+<td>CRM <code>re.steps[].terms</code></td>
+<td>CRM equations</td>
+<td>BENCH low/typical/high</td>
+<td>See A9 to A14</td>
+<td>F:689-695, C funnelMvp/equations.ts:146-309</td>
+</tr>
+<tr>
+<td>A9</td>
+<td>VR (visit rate)</td>
+<td>Stage 2 header</td>
+<td>CRM PV / CRM reach</td>
+<td>628 / 904 = 69.5%</td>
+<td>BENCH VR</td>
+<td>CRM reach (904) is not the panel's 202k reach</td>
+<td>F:689, C equations.ts</td>
+</tr>
+<tr>
+<td>A10</td>
+<td>RR (registration rate)</td>
+<td>Stage 2 header</td>
+<td>CRM regs / PV</td>
+<td>1,282 / 628 = 204%</td>
+<td>BENCH RR</td>
+<td>Impossible rate: RSVP regs never hit the page; wrong denominator</td>
+<td>F:689, C equations.ts</td>
+</tr>
+<tr>
+<td>A11</td>
+<td>PAR</td>
+<td>Stage 2 header</td>
+<td>CRM</td>
+<td>14.5%</td>
+<td>BENCH</td>
+<td>Same PV denominator problem</td>
+<td>F:689</td>
+</tr>
+<tr>
+<td>A12</td>
+<td>YMR</td>
+<td>Stage 1 header</td>
+<td>CRM yes / invites</td>
+<td>0.77% blended</td>
+<td>BENCH YMR</td>
+<td>Blends cold 0.12% and warm 11.8%</td>
+<td>F:689, W/control.js:590-605</td>
+</tr>
+<tr>
+<td>A13</td>
+<td>CIS, LRS</td>
+<td>Stage 1 header</td>
+<td>W KPI fill</td>
+<td>per lane</td>
+<td>BENCH</td>
+<td>none found</td>
+<td>W/control.js:590-605</td>
+</tr>
+<tr>
+<td>A14</td>
+<td>Stage verdict chip</td>
+<td>Every stage header</td>
+<td>worst term vs benchmark</td>
+<td>colour rule</td>
+<td>BENCH</td>
+<td>Inherits A10 and A12 errors (Stage 2 green on 204%)</td>
+<td>F:689-695</td>
+</tr>
+<tr>
+<td>A15</td>
+<td>Lane tile: reach</td>
+<td>Stage 1, Calendar cold/warm lanes</td>
+<td><code>lanes[].reach</code></td>
+<td>sent invites per family</td>
+<td>target from Targets mode</td>
+<td>none</td>
+<td>F:258-272, F:279-281, W/control.js:469-563</td>
+</tr>
+<tr>
+<td>A16</td>
+<td>Lane tile: answer rate</td>
+<td>Stage 1, Calendar lanes</td>
+<td>yes / reach</td>
+<td>ratio</td>
+<td>target</td>
+<td>none</td>
+<td>F:258-272</td>
+</tr>
+<tr>
+<td>A17</td>
+<td>Lane tile: registrations</td>
+<td>Stage 1, Calendar lanes</td>
+<td>lane regs</td>
+<td><code>attributeCalendar</code> share by sent</td>
+<td>target</td>
+<td>Regs are shared across waves by sent, not by actual utm</td>
+<td>F:258-272, W/variants.js</td>
+</tr>
+<tr>
+<td>A18</td>
+<td>Calendar version rows (sent, yes, reg, live, booked)</td>
+<td>Stage 1, Calendar lane drawer</td>
+<td><code>prospects.calendar[]</code></td>
+<td>per campaign</td>
+<td>none</td>
+<td>reg/live/booked are pro-rated shares (e.g. reg 20.3), shown as if counted</td>
+<td>F:182, W/variants.js</td>
+</tr>
+<tr>
+<td>A19</td>
+<td>Invite clicks step</td>
+<td>Stage 1, Calendar lane</td>
+<td>none</td>
+<td>shows "Not configured"</td>
+<td>none</td>
+<td>Data exists: trk landing_page_viewed source=calendar 19,759 (ICR about 9.8%)</td>
+<td>F:288-293, W/traffic.js</td>
+</tr>
+<tr>
+<td>A20</td>
+<td>Prospects messaged</td>
+<td>Stage 1, LinkedIn outbound (li_out)</td>
+<td><code>totals.prospects</code> 1,771</td>
+<td>deals with LinkedIn source</td>
+<td>target</td>
+<td>Main app email-campaigns says sent 575, replied 43</td>
+<td>F:285, W/control.js:62-93</td>
+</tr>
+<tr>
+<td>A21</td>
+<td>LinkedIn replies</td>
+<td>Stage 1, li_out</td>
+<td><code>campaigns().replied</code> 46</td>
+<td>count</td>
+<td>none</td>
+<td>Disagrees with main app 43</td>
+<td>F:285</td>
+</tr>
+<tr>
+<td>A22</td>
+<td>LinkedIn profile tile</td>
+<td>Stage 1, li_profile</td>
+<td>none</td>
+<td>Not configured</td>
+<td>none</td>
+<td>Profile views have no source</td>
+<td>F:286</td>
+</tr>
+<tr>
+<td>A23</td>
+<td>Not configured tiles (email, WhatsApp, SMS, calls, ads, newsletter)</td>
+<td>Stage 1</td>
+<td>null</td>
+<td>"Not configured"</td>
+<td>none</td>
+<td>none</td>
+<td>F:288-293</td>
+</tr>
+<tr>
+<td>A24</td>
+<td>Content: posts, link clicks, visits, sign-ups</td>
+<td>Stage 1, ln_content</td>
+<td>W/content.js insights (90 days)</td>
+<td>counts</td>
+<td>none</td>
+<td>Sign-ups 5 while content lane regs 0; clicks 110 greater than visits 45</td>
+<td>F:297, W/content.js</td>
+</tr>
+<tr>
+<td>A25</td>
+<td>Network tiles net_* (posts, impressions, engagement)</td>
+<td>Stage 1, social column</td>
+<td>content.js channels</td>
+<td>per network</td>
+<td>none</td>
+<td>Only LinkedIn has data</td>
+<td>F:304-315</td>
+</tr>
+<tr>
+<td>A26</td>
+<td>Host tile: landing visits</td>
+<td>Stage 2, each host</td>
+<td><code>TR.byHost[h].ev.landing_page_viewed</code></td>
+<td>trk count</td>
+<td>none</td>
+<td>none</td>
+<td>F:321-345</td>
+</tr>
+<tr>
+<td>A27</td>
+<td>Host tile: form starts</td>
+<td>Stage 2, each host</td>
+<td><code>ev.form_started</code></td>
+<td>trk count</td>
+<td>none</td>
+<td>none</td>
+<td>F:321-345</td>
+</tr>
+<tr>
+<td>A28</td>
+<td>Host tile: sign-ups on the page</td>
+<td>Stage 2, each host</td>
+<td><code>ev.webinar_registered</code></td>
+<td>trk count</td>
+<td>none</td>
+<td>Always 0: the 1,727 events carry no URL so no host. REG has jointantra 92, old host 30</td>
+<td>F:321-345, W/traffic.js</td>
+</tr>
+<tr>
+<td>A29</td>
+<td>Host traffic rows: Tantra / GA4 / Clarity / Cloudflare</td>
+<td>Stage 2, each host</td>
+<td>traffic.js, analytics.js</td>
+<td>sessions, users, views</td>
+<td>none</td>
+<td>GA4 returns no rows; Clarity all 0; Clarity check regex never matches; 522 on self-fetch marks GA "not installed"</td>
+<td>F:321-345, W/traffic.js:41-49, W/analytics.js</td>
+</tr>
+<tr>
+<td>A30</td>
+<td>RSVP registrations</td>
+<td>Stage 2, rg_rsvp</td>
+<td><code>totals.rsvp</code> 1,156</td>
+<td>calendar yes deals</td>
+<td>none</td>
+<td>none</td>
+<td>F:346</td>
+</tr>
+<tr>
+<td>A31</td>
+<td>Page sign-ups + form completion</td>
+<td>Stage 2, rg_page</td>
+<td><code>totals.page</code> 107 / all-host form starts 1,662</td>
+<td>ratio</td>
+<td>none</td>
+<td>Denominator includes every host</td>
+<td>F:347</td>
+</tr>
+<tr>
+<td>A32</td>
+<td>WebinarJam registered</td>
+<td>Stage 2, rg_wj</td>
+<td>attendance integ state</td>
+<td>ok / error chip</td>
+<td>none</td>
+<td>Room errors "Pick the funnel's WebinarJam webinar first", so blank</td>
+<td>F:348, C webinar/wjApi.ts:451</td>
+</tr>
+<tr>
+<td>A33</td>
+<td>Untagged sign-ups</td>
+<td>Stage 2, ln_untagged</td>
+<td><code>totals.direct</code> 28</td>
+<td>no source deals</td>
+<td>none</td>
+<td>none</td>
+<td>F:349</td>
+</tr>
+<tr>
+<td>A34</td>
+<td>CRM registrations</td>
+<td>Stage 2, rg_crm</td>
+<td><code>totals.reg</code></td>
+<td>deals</td>
+<td>none</td>
+<td>none</td>
+<td>F:350</td>
+</tr>
+<tr>
+<td>A35</td>
+<td>Sequence box: steps, sent, skipped, failed, clicks</td>
+<td>Stages 3, 5, 6 seqBoxes</td>
+<td>W/variants.js sequenceVariants</td>
+<td>sequence_runs counts</td>
+<td>none</td>
+<td>Clicks matched by "Name, step N" key, fragile</td>
+<td>F:354-363</td>
+</tr>
+<tr>
+<td>A36</td>
+<td>RES / REOR / EJCR</td>
+<td>Stage 3, nu_email</td>
+<td>CRM terms</td>
+<td>email sent, open, join click</td>
+<td>BENCH</td>
+<td>nu_email node metric "sent" is tantra_flow all channels (811)</td>
+<td>F:366-370, W/control.js:275</td>
+</tr>
+<tr>
+<td>A37</td>
+<td>WMS / WRR / WJCR</td>
+<td>Stage 3, nu_wa</td>
+<td>CRM terms</td>
+<td>WhatsApp</td>
+<td>BENCH</td>
+<td>none beyond source mix</td>
+<td>F:366-370</td>
+</tr>
+<tr>
+<td>A38</td>
+<td>SMS / SDR / SJCR</td>
+<td>Stage 3, nu_sms</td>
+<td>CRM terms</td>
+<td>SDR 91.1%</td>
+<td>BENCH</td>
+<td>SDR is all-channel delivery labelled SMS; node state follows WhatsApp integration</td>
+<td>F:366-370, W/control.js:279, C controlPanel.ts:500-516</td>
+</tr>
+<tr>
+<td>A39</td>
+<td>CAR</td>
+<td>Stage 3, calls</td>
+<td>CRM</td>
+<td>call answer rate</td>
+<td>BENCH</td>
+<td>no data</td>
+<td>F:366-370</td>
+</tr>
+<tr>
+<td>A40</td>
+<td>nu_wjm two KPIs</td>
+<td>Stage 3, WebinarJam mails</td>
+<td>null</td>
+<td>blank</td>
+<td>none</td>
+<td>Always null</td>
+<td>F:366-370</td>
+</tr>
+<tr>
+<td>A41</td>
+<td>Sequence sent total</td>
+<td>Stage 3, seq tile</td>
+<td>sum of sent over all steps</td>
+<td>sum</td>
+<td>none</td>
+<td>Includes slack and task steps; stage 3 list includes post-session sequences (attended, missed, survey, OS purchased)</td>
+<td>F:372, F:179</td>
+</tr>
+<tr>
+<td>A42</td>
+<td>Live attendees + AWM</td>
+<td>Stage 4, cv_live</td>
+<td><code>totals.live</code> 91, CRM AWM</td>
+<td>count, minutes</td>
+<td>BENCH</td>
+<td>AWM 0 shown as "0 min" (should be no data)</td>
+<td>F:379, C controlPanel.ts</td>
+</tr>
+<tr>
+<td>A43</td>
+<td>Replay viewers + RWR</td>
+<td>Stage 4, cv_replay</td>
+<td><code>totals.replay</code> 51, CRM RWR 60%</td>
+<td></td>
+<td>BENCH</td>
+<td>Panel's own replay/missed is 4.5%</td>
+<td>F:380</td>
+</tr>
+<tr>
+<td>A44</td>
+<td>Attendance rate</td>
+<td>Stage 4, cv_att</td>
+<td>live / due</td>
+<td>91 / 1,270</td>
+<td>BENCH</td>
+<td>none</td>
+<td>F:381</td>
+</tr>
+<tr>
+<td>A45</td>
+<td>Calls booked + LBR</td>
+<td>Stage 4, cv_book</td>
+<td>totals.booked 7, CRM LBR 0%</td>
+<td></td>
+<td>BENCH</td>
+<td>LBR 0 contradicts 7 bookings; hard-coded why text "(E1)"</td>
+<td>F:382, W/control.js:293</td>
+</tr>
+<tr>
+<td>A46</td>
+<td>Bought, test</td>
+<td>Stage 4, cv_buy, cv_test</td>
+<td>totals.bought 0</td>
+<td>count</td>
+<td>none</td>
+<td>No payments feed</td>
+<td>F:383</td>
+</tr>
+<tr>
+<td>A47</td>
+<td>Pipeline stage counts</td>
+<td>Stage 5, pl_web, pl_sales</td>
+<td>CRM pipelines</td>
+<td>deals per stage</td>
+<td>none</td>
+<td>Attended 41, Replay 58 differ from cv_live 91, cv_replay 51; Call Booked 3 vs 7</td>
+<td>F:386, W/control.js:306-309</td>
+</tr>
+<tr>
+<td>A48</td>
+<td>Revenue node</td>
+<td>Stage 5, pl_rev</td>
+<td>won value</td>
+<td>sum</td>
+<td>goal</td>
+<td>Currency mix</td>
+<td>F:387</td>
+</tr>
+<tr>
+<td>A49</td>
+<td>WR (win rate)</td>
+<td>Stage 5 header</td>
+<td>CRM customers / opportunities</td>
+<td>0 / 1,291</td>
+<td>BENCH</td>
+<td>Opportunities = all webinar deals</td>
+<td>C controlPanel.ts:500-516</td>
+</tr>
+<tr>
+<td>A50</td>
+<td>Re-invites sent</td>
+<td>Stage 6, gr_reinvite</td>
+<td>warm_cal reach</td>
+<td></td>
+<td>none</td>
+<td>Leaves out missed_cal</td>
+<td>F:396</td>
+</tr>
+<tr>
+<td>A51</td>
+<td>Stage 6 sequence boxes</td>
+<td>Stage 6</td>
+<td>sequenceVariants</td>
+<td></td>
+<td>none</td>
+<td>Includes "Reschedule: you're already in for 19 Nov" reminder emails</td>
+<td>F:397-400</td>
+</tr>
+<tr>
+<td>A52</td>
+<td>Beehiiv node</td>
+<td>Stage 6, gr_bee</td>
+<td>integ state only</td>
+<td>chip</td>
+<td>none</td>
+<td>No metrics</td>
+<td>F:402, W/control.js:329</td>
+</tr>
+<tr>
+<td>A53</td>
+<td>Post-event posts</td>
+<td>Stage 6, gr_post</td>
+<td>content.js</td>
+<td>count</td>
+<td>none</td>
+<td>none</td>
+<td>F:404</td>
+</tr>
+<tr>
+<td>A54</td>
+<td>Tracked links per element (clicks)</td>
+<td>Every tile with links</td>
+<td>content.js links</td>
+<td>per link</td>
+<td>none</td>
+<td>Sliced to 12 per element</td>
+<td>F:407-420, W/content.js</td>
+</tr>
+<tr>
+<td>A55</td>
+<td>Targets mode: per-tile target, gap chip</td>
+<td>All tiles in Targets mode</td>
+<td>plan()</td>
+<td>goal / ACV / CR / BR / SUR back-solved</td>
+<td>defaults SUR 0.18, BR 0.058, CR 0.197, ACV 9999</td>
+<td>Uses CRM benchmarks not measured rates (BR 7.7% measured); ACV read as USD</td>
+<td>F:541-616</td>
+</tr>
+<tr>
+<td>A56</td>
+<td>"Last 4 webinars" comparison</td>
+<td>Targets mode</td>
+<td>totals</td>
+<td></td>
+<td>none</td>
+<td>All-time totals incl. upcoming session, mislabelled</td>
+<td>F:618</td>
+</tr>
+<tr>
+<td>A57</td>
+<td>Revenue drawer projection</td>
+<td>Revenue drawer</td>
+<td>own recompute</td>
+<td>REV chain</td>
+<td>BENCH</td>
+<td>Separate math from CRM re.projected</td>
+<td>F:838</td>
+</tr>
+<tr>
+<td>A58</td>
+<td>Host drawer GA keyEvents, screenPageViews, Clarity detail, tags</td>
+<td>Host drawer</td>
+<td>analytics.js</td>
+<td></td>
+<td>none</td>
+<td>Empty (see A29)</td>
+<td>F:872</td>
+</tr>
+<tr>
+<td>A59</td>
+<td>Matrix drawer</td>
+<td>Drawer</td>
+<td>model.matrix</td>
+<td>wave x stage</td>
+<td>none</td>
+<td>Only via drawer</td>
+<td>F:884</td>
+</tr>
+<tr>
+<td>A60</td>
+<td>Stage drawer: all terms + benchmarks + measurement boxes</td>
+<td>Stage drawer</td>
+<td>CRM re.steps</td>
+<td></td>
+<td>BENCH</td>
+<td>Same as A9 to A12</td>
+<td>F:889</td>
+</tr>
+<tr>
+<td>A61</td>
+<td>Sender / domain chips (SPF, DKIM, DMARC, MX, listed, score)</td>
+<td>Accounts boxes</td>
+<td>senders.js</td>
+<td>DoH lookups</td>
+<td>none</td>
+<td><code>listed</code>, <code>score</code>, <code>main_app</code> null on all checked rows</td>
+<td>W/senders.js, W/control.js:666-700</td>
+</tr>
+<tr>
+<td>A62</td>
+<td>/funnels hub cards (registrations, attend %, customers, revenue)</td>
+<td>Other tab</td>
+<td>connector build.js summarize</td>
+<td></td>
+<td>none</td>
+<td>Separate pipeline, can disagree with /control</td>
+<td>web/pages/hub.js:97-105</td>
+</tr>
+</tbody>
+</table>
+<h2>B. Not shown but used in a calculation</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Metric</th>
+<th>Used by</th>
+<th>Source</th>
+<th>Note</th>
+<th>Ref</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B1</td>
+<td>BENCH low/typical/high per term</td>
+<td>Verdict chips, Targets, revenue chain fill-in</td>
+<td>C funnelMvp/equationBenchmarks.ts</td>
+<td>Unmeasured terms silently take typical (projected)</td>
+<td>C equations.ts:375-395</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>SUR, BR, CR, ACV defaults</td>
+<td>plan()</td>
+<td>F hard-coded</td>
+<td>0.18 / 0.058 / 0.197 / 9999</td>
+<td>F:541-548</td>
+</tr>
+<tr>
+<td>B3</td>
+<td>WPM (webinars per month) 4</td>
+<td>plan()</td>
+<td>hard-coded</td>
+<td>Not from schedule</td>
+<td>F:541-548</td>
+</tr>
+<tr>
+<td>B4</td>
+<td>Goal 100,000</td>
+<td>plan(), goalHtml</td>
+<td>localStorage / constant</td>
+<td>ignores cp.revenue_target</td>
+<td>F:541-548</td>
+</tr>
+<tr>
+<td>B5</td>
+<td>REV = R x SUR x BR x CR x ACV</td>
+<td>Revenue drawer, Targets</td>
+<td>C equations</td>
+<td></td>
+<td>C equations.ts</td>
+</tr>
+<tr>
+<td>B6</td>
+<td>CRM reach (904)</td>
+<td>VR denominator</td>
+<td>C</td>
+<td>Not the panel reach</td>
+<td>C controlPanel.ts:646-673</td>
+</tr>
+<tr>
+<td>B7</td>
+<td>CRM PV (628)</td>
+<td>VR, RR, PAR</td>
+<td>trk landing_page_viewed on funnel pages</td>
+<td></td>
+<td>C controlPanel.ts:646-673</td>
+</tr>
+<tr>
+<td>B8</td>
+<td>opportunities (all deals in now)</td>
+<td>WR</td>
+<td>C</td>
+<td>wrong denominator</td>
+<td>C controlPanel.ts:500-516</td>
+</tr>
+<tr>
+<td>B9</td>
+<td>due (1,270)</td>
+<td>attendance rate</td>
+<td>W</td>
+<td></td>
+<td>W/control.js:572</td>
+</tr>
+<tr>
+<td>B10</td>
+<td>lane sent share</td>
+<td>attributeCalendar reg/live/booked</td>
+<td>W/variants.js</td>
+<td>pro-rating</td>
+<td>W/variants.js</td>
+</tr>
+<tr>
+<td>B11</td>
+<td>TR.events form_started (all hosts)</td>
+<td>rg_page completion</td>
+<td>W/traffic.js</td>
+<td></td>
+<td>F:347</td>
+</tr>
+<tr>
+<td>B12</td>
+<td>verdict thresholds</td>
+<td>stageHead chip</td>
+<td>F</td>
+<td></td>
+<td>F:689-695</td>
+</tr>
+</tbody>
+</table>
+<h2>C. Fetched but neither shown nor used</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Data</th>
+<th>Fetched at</th>
+<th>Natural node</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>model.matrix (only drawer), bySource</td>
+<td>W/control.js:610, 616</td>
+<td>Stage 1 per channel</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>sessionRows (per-session show-up 37%, 7%, 2.8%, 3.1%)</td>
+<td>W/control.js:614</td>
+<td>Stage 4 cv_att per session</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>calendar_sessions</td>
+<td>W/control.js:120</td>
+<td>Stage 1 calendar</td>
+</tr>
+<tr>
+<td>C4</td>
+<td><code>math</code> and assemble stage tiles</td>
+<td>W/control.js:341-355</td>
+<td>Stage headers</td>
+</tr>
+<tr>
+<td>C5</td>
+<td>assemble node metrics snd_cal, snd_li, ch_cal, ch_li, ch_ce</td>
+<td>W/control.js:223-238</td>
+<td>Stage 1 senders and channels</td>
+</tr>
+<tr>
+<td>C6</td>
+<td>lp_join, lp_old (REG sign-ups per host 92, 30), lp_pages (falls back to 17)</td>
+<td>W/control.js:246-249</td>
+<td>Stage 2 host tiles (fixes A28)</td>
+</tr>
+<tr>
+<td>C7</td>
+<td>nu_email 811, nu_sms delivery</td>
+<td>W/control.js:275-279</td>
+<td>Stage 3</td>
+</tr>
+<tr>
+<td>C8</td>
+<td>cv_live, cv_book 5</td>
+<td>W/control.js:289-293</td>
+<td>Stage 4</td>
+</tr>
+<tr>
+<td>C9</td>
+<td>pl_rev, gr_reinvite, gr_seq, gr_dom</td>
+<td>W/control.js:315-331</td>
+<td>Stage 5, 6</td>
+</tr>
+<tr>
+<td>C10</td>
+<td>prospects.email (LinkedIn campaigns enrolled, sent 575, delivered, clicked, replied 43, bounced, unsubscribed)</td>
+<td>W/prospects.js</td>
+<td>Stage 1 li_out</td>
+</tr>
+<tr>
+<td>C11</td>
+<td>prospects.range, totals</td>
+<td>W/prospects.js</td>
+<td>Stage 1</td>
+</tr>
+<tr>
+<td>C12</td>
+<td>e2e funnel incl. crm divergence field</td>
+<td>W/control.js:573-587</td>
+<td>Status bar / Stage headers</td>
+</tr>
+<tr>
+<td>C13</td>
+<td>kpi.target, kpi benchmarks</td>
+<td>W/control.js:590-605</td>
+<td>Targets mode</td>
+</tr>
+<tr>
+<td>C14</td>
+<td>re.projected, at_benchmark, levers</td>
+<td>C equations.ts:375-395</td>
+<td>Revenue drawer</td>
+</tr>
+<tr>
+<td>C15</td>
+<td>att attendance counts and per-person minutes (only ok/error used)</td>
+<td>W/control.js:162-165, C wjApi.ts:451</td>
+<td>Stage 4 cv_live, AWM</td>
+</tr>
+<tr>
+<td>C16</td>
+<td>integ details beyond state</td>
+<td>W/control.js:162</td>
+<td>Every not-configured tile</td>
+</tr>
+<tr>
+<td>C17</td>
+<td>content series, redirects; links series</td>
+<td>W/content.js</td>
+<td>Stage 1 content</td>
+</tr>
+<tr>
+<td>C18</td>
+<td>Clarity pages_per_session, total_time</td>
+<td>W/analytics.js</td>
+<td>Stage 2 hosts</td>
+</tr>
+<tr>
+<td>C19</td>
+<td>TR.bySource totals</td>
+<td>W/traffic.js</td>
+<td>Stage 1 per channel (ICR)</td>
+</tr>
+<tr>
+<td>C20</td>
+<td>trk meeting_booked 51 (15 for 3 Dec), booking_page_viewed, link_clicked</td>
+<td>W/traffic.js</td>
+<td>Stage 4 cv_book, Stage 5</td>
+</tr>
+<tr>
+<td>C21</td>
+<td>CRM channel_performance engagement 20</td>
+<td>C controlPanel.ts</td>
+<td>Stage 3</td>
+</tr>
+<tr>
+<td>C22</td>
+<td>CRM boxes calls_booked booked_live, booked_after</td>
+<td>C controlPanel.ts:500-516</td>
+<td>Stage 4 cv_book split live vs after</td>
+</tr>
+<tr>
+<td>C23</td>
+<td>deal_pipeline open, revenue pipeline_value</td>
+<td>C controlPanel.ts</td>
+<td>Stage 5</td>
+</tr>
+<tr>
+<td>C24</td>
+<td>senders summary (dmarc_none, unregistered)</td>
+<td>W/senders.js</td>
+<td>Accounts header</td>
+</tr>
+<tr>
+<td>C25</td>
+<td>survey_done, surveys 53</td>
+<td>W/control.js:138</td>
+<td>Stage 6 survey</td>
+</tr>
+<tr>
+<td>C26</td>
+<td>identity_summary, check</td>
+<td>W/control.js:666-700</td>
+<td>Accounts</td>
+</tr>
+<tr>
+<td>C27</td>
+<td>Cloudflare visits beyond drawer</td>
+<td>W/traffic.js cfWindow</td>
+<td>Stage 2 hosts</td>
+</tr>
+<tr>
+<td>C28</td>
+<td>wa-templates</td>
+<td>W/control.js:188</td>
+<td>Stage 3 nu_wa</td>
+</tr>
+</tbody>
+</table>
+<h2>D. Stage x channel grid: what each node should show from data we already have</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Calendar</th>
+<th>LinkedIn</th>
+<th>Email</th>
+<th>WhatsApp</th>
+<th>SMS</th>
+<th>Calls</th>
+<th>Content / social</th>
+<th>Ads</th>
+<th>Newsletter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 Reach</td>
+<td>sent, yes, YMR cold and warm split, ICR from trk source=calendar (C19)</td>
+<td>main app sent 575, replied 43 (C10)</td>
+<td>GAP</td>
+<td>GAP</td>
+<td>GAP</td>
+<td>GAP</td>
+<td>posts, clicks (dedupe vs visits)</td>
+<td>GAP</td>
+<td>GAP</td>
+</tr>
+<tr>
+<td>2 Landing / reg</td>
+<td>RSVP 1,156</td>
+<td>regs from li source</td>
+<td>n/a</td>
+<td>n/a</td>
+<td>n/a</td>
+<td>n/a</td>
+<td>content regs</td>
+<td>GAP</td>
+<td>GAP</td>
+</tr>
+<tr>
+<td>2 Hosts</td>
+<td>per host: visits, form starts, REG sign-ups (C6), completion = REG / host form starts, CF visits (C27), Clarity (after regex fix)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>3 Nurture</td>
+<td></td>
+<td></td>
+<td>per-channel sends split from sequence steps; email channel only for RES</td>
+<td>wa-templates, WA delivery (C28)</td>
+<td>SMS-only delivery</td>
+<td>GAP</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>4 Convert</td>
+<td>per session show-up (C2), live, replay, attendance minutes (C15), meeting_booked (C20), booked live vs after (C22)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>5 Pipeline</td>
+<td>stage counts, pipeline_value (C23), WR over opportunities that reached a call</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>6 Growth</td>
+<td>re-invites incl. missed_cal, survey 53 (C25), post-session sequences (moved from Stage 3)</td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td></td>
+<td>Beehiiv GAP</td>
+</tr>
+</tbody>
+</table>
+<p>Gaps with no live metric today: Stage 1 email, WhatsApp, SMS, calls, ads, newsletter; li_profile; Stage 3 calls; Stage 4 offer; Stage 5 payments; Stage 6 Beehiiv.</p>
+<h2>E. Needed with no data source today</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Metric</th>
+<th>Stage</th>
+<th>Likely source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1</td>
+<td>Invite clicks per wave</td>
+<td>1</td>
+<td>utm_content in trk_events (group by it)</td>
+</tr>
+<tr>
+<td>E2</td>
+<td>LinkedIn connection acceptance rate</td>
+<td>1</td>
+<td>Unipile / main app campaign API</td>
+</tr>
+<tr>
+<td>E3</td>
+<td>Profile views</td>
+<td>1</td>
+<td>LinkedIn via Unipile</td>
+</tr>
+<tr>
+<td>E4</td>
+<td>Email opens and clicks per reminder</td>
+<td>3</td>
+<td>CRM mail open tracking, trk link_clicked by step</td>
+</tr>
+<tr>
+<td>E5</td>
+<td>Join link clicks per channel</td>
+<td>3</td>
+<td>tracked join links with utm per channel</td>
+</tr>
+<tr>
+<td>E6</td>
+<td>Offer stay rate and offer click-through</td>
+<td>4</td>
+<td>WebinarJam attendance minutes vs offer time, offer link trk</td>
+</tr>
+<tr>
+<td>E7</td>
+<td>Proposals sent and wins</td>
+<td>5</td>
+<td>CRM deal stages / custom fields</td>
+</tr>
+<tr>
+<td>E8</td>
+<td>Payments received</td>
+<td>5</td>
+<td>Razorpay / Infinity webhooks (payments endpoint returns readiness only)</td>
+</tr>
+<tr>
+<td>E9</td>
+<td>Ad spend, CTR, CPL</td>
+<td>1</td>
+<td>Meta Ads API</td>
+</tr>
+<tr>
+<td>E10</td>
+<td>Beehiiv subscribers, opens, clicks</td>
+<td>6</td>
+<td>Beehiiv stats API</td>
+</tr>
+<tr>
+<td>E11</td>
+<td>Rebook rate, YRR (re-invite yes)</td>
+<td>6</td>
+<td>calendar re-invite waves tagged as warm_cal / missed_cal</td>
+</tr>
+<tr>
+<td>E12</td>
+<td>Calls / SDR dials and CAR</td>
+<td>3, 5</td>
+<td>Vodex / AI calling</td>
+</tr>
+</tbody>
+</table>
+<h2>Top issues</h2>
+<ol>
+<li>RR 204% and PAR in the Stage 2 header: RSVP registrations divided by page visitors (C controlPanel / equations).</li>
+<li>Bookings show five different values: 7, 5, 3, 0 (LBR), 51 trk events.</li>
+<li>Host "Sign-ups on the page" always 0 (webinar_registered has no host); REG counts per host exist but are unused (W/control.js:246-249).</li>
+<li>Status bar landing visits 24,120 count every host including other sites.</li>
+<li>Clarity detection regex never matches; GA check fails on 522; GA4 returns no rows; Clarity all 0.</li>
+<li>Targets mode: hard-coded $100k goal, ACV 9,999 read as USD in an INR workspace, benchmarks used instead of measured rates, "Last 4 webinars" mislabel.</li>
+<li>SDR "SMS Delivery Rate" is all-channel; nu_email sent is all-channel; nu_sms state follows WhatsApp.</li>
+<li>RWR 60% vs replay / missed 4.5%; AWM 0 shown as "0 min".</li>
+<li>YMR blends cold and warm (0.77% vs 0.12% and 11.8%); VR uses CRM reach 904 against panel reach 202k.</li>
+<li>Sequence counts include slack and task steps, post-session sequences sit in Stage 3, reminder emails in Stage 6; WR denominator is every webinar deal.</li>
+</ol></div></details><details class="doc"><summary>v2/NODE_DESIGN.md</summary><div class="md"><h1>Control Panel nodes: design document</h1>
+<p>Version 1, 5 Dec 2026. Applies to the separate version at https://dashboard.jointantra.com/studio. The current panel at /control stays as it is until Adi picks a direction.</p>
+<p>A <strong>node</strong> is one box in the panel: one channel at one stage (for example "WhatsApp at Multi-channel nurture"), or a shared step (landing page, RSVP, webinar room, pipeline). Every rule below is about making a node readable in two seconds, on a phone first.</p>
+<h2>1. What a node must answer, in this order</h2>
+<ol>
+<li><strong>Is it working?</strong> One health colour and a plain label ("Ready", "Below benchmark", "Not set up").</li>
+<li><strong>How is it doing?</strong> One hero number against its target, with a bar.</li>
+<li><strong>What else matters?</strong> Up to three supporting numbers.</li>
+<li><strong>Who runs it?</strong> Account faces, sending domains.</li>
+<li><strong>What does it say?</strong> The template, as it looks on a phone.</li>
+<li><strong>Where does it send people?</strong> Tracked links and their clicks.</li>
+</ol>
+<p>Items 1 to 3 are always visible. Items 4 to 6 sit behind a tap on a phone and are shown in the expanded state on desktop.</p>
+<h2>2. Health: two signals, one colour</h2>
+<p>Every node carries two separate signals, then shows the worse of the two as its colour.</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Green</th>
+<th>Orange</th>
+<th>Red</th>
+<th>Grey</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Setup</strong></td>
+<td>Every account, domain, template and link it needs is live</td>
+<td>Partly set up (some accounts not ready, a step still a draft)</td>
+<td>Not configured, broken, or an alert is open</td>
+<td>Not used at this stage</td>
+</tr>
+<tr>
+<td><strong>Performance</strong></td>
+<td>At or above benchmark or target (ratio 1.0 or more)</td>
+<td>Below, within reach (ratio 0.7 to 1.0)</td>
+<td>Far below (ratio under 0.7)</td>
+<td>Nothing measured yet</td>
+</tr>
+</tbody>
+</table>
+<p>Rules:
+- The ratio is the measured value divided by the benchmark, or by the node's monthly target when there is no benchmark. Rates use the benchmark's typical value; counts use the target.
+- A node with no data never reads 0. It reads "Not measured" in grey, or "Not configured" in red if the setup is missing.
+- Colour is never the only signal: every colour comes with a word and an icon (check, arrow down, cross, dash), so it reads in greyscale and for colour-blind users.
+- The page header totals the nodes by health: "31 ready, 9 below benchmark, 18 not set up".</p>
+<h2>3. Anatomy</h2>
+<pre><code>┌───────────────────────────────────────────┐
+│▌ [logo] WhatsApp            ● Below bench │  status rail + header
+│▌        Nurture · step 3                  │
+│▌                                          │
+│▌  71%                       target 80%    │  hero metric
+│▌  ███████████████░░░░                     │  progress to target
+│▌                                          │
+│▌  2,140 sent   38 failed   9.1% clicks    │  three supporting numbers
+│▌                                          │
+│▌  (A)(N)(J) +2   2 domains ✓              │  accounts and domains
+│▌  ▢ template preview   ⌁ 6 links · 412    │  template and links
+└───────────────────────────────────────────┘
+</code></pre>
+<ul>
+<li><strong>Status rail</strong>: a 3 px bar down the left edge in the health colour. In dark mode it has a soft glow (box-shadow in the same colour at 35%).</li>
+<li><strong>Header</strong>: channel logo at 28 px in a 40 px rounded square, the title in 15 px semibold, the stage and step in 12 px muted, and a health pill on the right.</li>
+<li><strong>Hero metric</strong>: 32 px tabular figures, the target to its right in 12 px muted, a 6 px progress bar in the health colour. Over 100% the bar fills and shows "+12% over".</li>
+<li><strong>Supporting numbers</strong>: up to three, 15 px semibold over 11 px labels, in a three-column row. A number that misses its benchmark gets a small coloured arrow.</li>
+<li><strong>Accounts</strong>: overlapping 24 px faces (photo, then a letter on a palette colour), "+N" after four, and a red ring on any account that is not ready.</li>
+<li><strong>Template and links</strong>: one line of chips. The template chip opens a phone preview sheet; the links chip opens the links sheet (copy, create, analytics).</li>
+<li><strong>Issues</strong>: when setup is red or orange, a single line under the hero names the first issue ("2 mailboxes not warmed up") with "and 3 more".</li>
+</ul>
+<h2>4. States</h2>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Collapsed (phone default, desktop overview)</td>
+<td>Rail, header, hero metric with bar</td>
+</tr>
+<tr>
+<td>Standard (desktop default)</td>
+<td>Collapsed plus supporting numbers and the issue line</td>
+</tr>
+<tr>
+<td>Expanded (tap or click)</td>
+<td>Everything: accounts, domains, template, links, targets, KPIs or Targets toggle</td>
+</tr>
+<tr>
+<td>Not set up</td>
+<td>Muted surface, dashed border, red rail, "Not configured" with the one thing to do</td>
+</tr>
+<tr>
+<td>Not used here</td>
+<td>Ghost cell with the channel logo at 40% and "Not used at this stage"</td>
+</tr>
+</tbody>
+</table>
+<h2>5. Colour and surfaces</h2>
+<p>Inter only (usetantra.com's face). One brand accent (violet by default); health colours are reserved for health and never used as decoration.</p>
+<table>
+<thead>
+<tr>
+<th>Token</th>
+<th>Light</th>
+<th>Dark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Page</td>
+<td>#F6F6FA</td>
+<td>#08080D</td>
+</tr>
+<tr>
+<td>Node surface</td>
+<td>#FFFFFF</td>
+<td>rgba(255,255,255,0.045) with 18 px backdrop blur</td>
+</tr>
+<tr>
+<td>Node border</td>
+<td>#E7E7EF</td>
+<td>rgba(255,255,255,0.09)</td>
+</tr>
+<tr>
+<td>Node shadow</td>
+<td>0 1px 2px rgba(16,24,40,.05), 0 8px 24px rgba(16,24,40,.06)</td>
+<td>inset 0 1px 0 rgba(255,255,255,.06), 0 12px 32px rgba(0,0,0,.45)</td>
+</tr>
+<tr>
+<td>Text</td>
+<td>#101018</td>
+<td>#F4F4F8</td>
+</tr>
+<tr>
+<td>Muted text</td>
+<td>#5C5C70</td>
+<td>#A0A0B4</td>
+</tr>
+<tr>
+<td>Accent</td>
+<td>#6D4AFF</td>
+<td>#9B85FF</td>
+</tr>
+<tr>
+<td>Green</td>
+<td>#079455</td>
+<td>#3CCB7F</td>
+</tr>
+<tr>
+<td>Orange</td>
+<td>#DC6803</td>
+<td>#FDB022</td>
+</tr>
+<tr>
+<td>Red</td>
+<td>#D92D20</td>
+<td>#F97066</td>
+</tr>
+<tr>
+<td>Grey</td>
+<td>#98A2B3</td>
+<td>#667085</td>
+</tr>
+</tbody>
+</table>
+<p>Every text pair meets WCAG AA (4.5:1) on its surface. Health colours carry a 12% tint for pill backgrounds.</p>
+<h2>6. Backgrounds</h2>
+<p>The page can carry a background so the glass nodes have something to sit on. The variations page offers:</p>
+<ol>
+<li><strong>Plain</strong>: the page colour only.</li>
+<li><strong>Mesh</strong>: two radial gradients in the accent and a second hue at 8% to 14%.</li>
+<li><strong>Aurora image</strong>: a soft rendered aurora, blurred, under a 70% page-colour veil.</li>
+<li><strong>Grain</strong>: a fine noise texture over the mesh, for a printed feel.</li>
+<li><strong>Contour</strong>: thin topographic lines at 6% opacity.</li>
+<li><strong>Photo</strong>: an abstract photographic texture under a heavy veil.</li>
+</ol>
+<p>Rule: a background never lowers text contrast below AA. Nodes always sit on their own surface, never directly on the image.</p>
+<h2>7. Phone first</h2>
+<ul>
+<li><strong>Layout</strong>: one stage at a time. A sticky stage stepper at the top (1 Traffic, 2 Landing, 3 Nurture, 4 Conversion, 5 Revenue, 6 Growth) with a health dot per stage; swipe or tap to move.</li>
+<li>Inside a stage, nodes stack in one column, collapsed, worst health first, so the problems are at the top.</li>
+<li>Tap a node to expand it in place; the template and links open as bottom sheets.</li>
+<li>Minimum tap target 44 px, body text 15 px, numbers in tabular figures, no sideways scrolling anywhere.</li>
+<li>The revenue equation becomes a horizontal chain of five chips that wraps.</li>
+</ul>
+<h2>8. Desktop</h2>
+<ul>
+<li>The channel-column grid stays (one column per channel, one row per stage), at 300 px per column in standard state.</li>
+<li>A density switch: Overview (collapsed nodes, the whole engine fits on one screen) and Detail (standard nodes).</li>
+<li>Wires between nodes take the colour of the source node's health at 40%.</li>
+</ul>
+<h2>9. Variations to compare</h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Idea</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Glass</td>
+<td>Frosted nodes over an aurora or mesh background; the premium default for dark mode</td>
+</tr>
+<tr>
+<td>Paper</td>
+<td>Solid white cards, hairline borders, colour only in the rail and pills; the calm default for light mode</td>
+</tr>
+<tr>
+<td>Bento</td>
+<td>Nodes of different sizes: the hero metric node of each stage is twice the size</td>
+</tr>
+<tr>
+<td>Signal</td>
+<td>Near-black page, monochrome nodes, health shown as a glowing rail and dot only</td>
+</tr>
+<tr>
+<td>Lanes</td>
+<td>Rotated structure: channels are rows, stages are columns, read left to right like a journey</td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>The phone layout on every screen: one stage at a time, nodes sorted by health</td>
+</tr>
+</tbody>
+</table>
+<p>Each variation works with every palette (Violet, Emerald, Sunset, Graphite, Aurora), both themes and every background.</p>
+<h2>10. Motion</h2>
+<ul>
+<li>Progress bars fill once on first view (400 ms, ease-out); nothing loops.</li>
+<li>Expand and collapse is a 200 ms height and opacity transition.</li>
+<li>Everything respects prefers-reduced-motion.</li>
+</ul>
+<h2>11. Accessibility checklist</h2>
+<ul>
+<li>Each node is a button with an accessible name: "WhatsApp, nurture, below benchmark, 71% of 80% target".</li>
+<li>Focus ring: 2 px accent outline with a 2 px offset.</li>
+<li>Health is spoken and shown as words, not only colour.</li>
+<li>All numbers and labels survive 200% zoom without overlap.</li>
+</ul></div></details><details class="doc"><summary>Files for import or upload (44)</summary><ul class="files"><li><a href="cards/files/91-funnel-dashboard/public/app.js" target="_blank" rel="noopener">public/app.js</a></li><li><a href="cards/files/91-funnel-dashboard/public/apple-touch-icon.png" target="_blank" rel="noopener">public/apple-touch-icon.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/favicon.png" target="_blank" rel="noopener">public/favicon.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/index.html" target="_blank" rel="noopener">public/index.html</a></li><li><a href="cards/files/91-funnel-dashboard/public/login.html" target="_blank" rel="noopener">public/login.html</a></li><li><a href="cards/files/91-funnel-dashboard/public/login.js" target="_blank" rel="noopener">public/login.js</a></li><li><a href="cards/files/91-funnel-dashboard/public/tantra-mark-ink.png" target="_blank" rel="noopener">public/tantra-mark-ink.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/tantra-mark.png" target="_blank" rel="noopener">public/tantra-mark.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/tantra-word-ink.png" target="_blank" rel="noopener">public/tantra-word-ink.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/tantra-word-white.png" target="_blank" rel="noopener">public/tantra-word-white.png</a></li><li><a href="cards/files/91-funnel-dashboard/public/themes.js" target="_blank" rel="noopener">public/themes.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/brands/clarity.png" target="_blank" rel="noopener">v2/web/brands/clarity.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/brands/resend.png" target="_blank" rel="noopener">v2/web/brands/resend.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/brands/twilio.png" target="_blank" rel="noopener">v2/web/brands/twilio.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/apple-touch-icon.png" target="_blank" rel="noopener">v2/web/img/apple-touch-icon.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/empty-funnels.jpg" target="_blank" rel="noopener">v2/web/img/empty-funnels.jpg</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/favicon.png" target="_blank" rel="noopener">v2/web/img/favicon.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/integrations.jpg" target="_blank" rel="noopener">v2/web/img/integrations.jpg</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/img/login-art.jpg" target="_blank" rel="noopener">v2/web/img/login-art.jpg</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/00_head.html" target="_blank" rel="noopener">v2/web/kit/00_head.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/10_core.js" target="_blank" rel="noopener">v2/web/kit/10_core.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/15_scrub.js" target="_blank" rel="noopener">v2/web/kit/15_scrub.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/16_esc.js" target="_blank" rel="noopener">v2/web/kit/16_esc.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/20_charts.js" target="_blank" rel="noopener">v2/web/kit/20_charts.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/30_programme.js" target="_blank" rel="noopener">v2/web/kit/30_programme.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/40_workspace.js" target="_blank" rel="noopener">v2/web/kit/40_workspace.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/50_chrome.js" target="_blank" rel="noopener">v2/web/kit/50_chrome.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/60_shell.js" target="_blank" rel="noopener">v2/web/kit/60_shell.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/kit/99_tail.html" target="_blank" rel="noopener">v2/web/kit/99_tail.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/login.html" target="_blank" rel="noopener">v2/web/login.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/login.js" target="_blank" rel="noopener">v2/web/login.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/analytics.html" target="_blank" rel="noopener">v2/web/pages/analytics.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/analytics.js" target="_blank" rel="noopener">v2/web/pages/analytics.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/control.html" target="_blank" rel="noopener">v2/web/pages/control.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/control.js" target="_blank" rel="noopener">v2/web/pages/control.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/hub.js" target="_blank" rel="noopener">v2/web/pages/hub.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/recap.html" target="_blank" rel="noopener">v2/web/pages/recap.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/studio.html" target="_blank" rel="noopener">v2/web/pages/studio.html</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/pages/studio.js" target="_blank" rel="noopener">v2/web/pages/studio.js</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/studio/contour.png" target="_blank" rel="noopener">v2/web/studio/contour.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/web/studio/grain.png" target="_blank" rel="noopener">v2/web/studio/grain.png</a></li><li><a href="cards/files/91-funnel-dashboard/v2/worker/package.json" target="_blank" rel="noopener">v2/worker/package.json</a></li><li><a href="cards/files/91-funnel-dashboard/worker/package-lock.json" target="_blank" rel="noopener">worker/package-lock.json</a></li><li><a href="cards/files/91-funnel-dashboard/worker/package.json" target="_blank" rel="noopener">worker/package.json</a></li></ul></details>

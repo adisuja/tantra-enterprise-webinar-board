@@ -17,7 +17,7 @@ for (let i = SCRUB.length - 1; i >= 0; i--) { const src = SCRUB[i][0].source; if
   if(u.prefix && u.prefix!=='W') SCRUB.push([/\bW(\d+)\b/g,u.prefix+'$1']); })();
 
 /* ---------- dock: brand and funnel switcher on top, Funnels and Integrations entries ---------- */
-const tdIcon = {funnels:'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>', integrations:'<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6h7.2M6 8.4v7.2M18 8.4v7.2M8.4 18h7.2"/>', palette:'<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.8-.5-1.2 0-1 .8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4.1-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>', recap:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M10 9l5 3-5 3z"/>'};
+const tdIcon = {funnels:'<path d="M4 5h16l-6 7v6l-4 2v-8z"/>', integrations:'<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6h7.2M6 8.4v7.2M18 8.4v7.2M8.4 18h7.2"/>', palette:'<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.8-.5-1.2 0-1 .8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-4.1-4-7.2-9-7.2z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>', control:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>', recap:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M10 9l5 3-5 3z"/>'};
 Object.assign(I, tdIcon);
 const tdInitials = s => String(s||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
 function dockHtml(){ const inW=S.w!=null;
@@ -28,6 +28,7 @@ function dockHtml(){ const inW=S.w!=null;
   const funnels=`<a class="dk aux" href="/funnels?b=${tdq(TD.brand.id)}" aria-label="All funnels of ${esc(TD.brand.name)}">${ico('funnels')}<span class="tag">All funnels</span><span class="tg"><b>All funnels</b><small>Every funnel of this brand</small></span></a>`;
   return `<div class="brand">${sw}</div>${inW?`<button class="exit" data-exit="1" aria-label="Back to the programme">← All ${esc(TD.funnel.unit?TD.funnel.unit.plural:'webinars')}</button>`:funnels}${body}
    <div class="gap"></div>
+   <a class="dk aux" href="/control" aria-label="Control Panel">${ico('control')}<span class="tag">Control Panel</span><span class="tg"><b>Control Panel</b><small>The whole engine, green and red</small></span></a>
    <a class="dk aux" href="/f/${tdq(TD.funnel.id)}/recap" aria-label="Animated recap">${ico('recap')}<span class="tag">Recap</span><span class="tg"><b>Recap</b><small>Animated summary to share</small></span></a>
    <a class="dk aux" href="${tdInt('')}" aria-label="Integrations">${ico('integrations')}${TD.missing&&TD.missing.length?'<i class="dot"></i>':''}<span class="tag">Integrations</span><span class="tg"><b>Integrations</b><small>${TD.connected||0} connected${TD.missing&&TD.missing.length?' · '+TD.missing.length+' to add':''}</small></span></a>
    <button class="dk aux" id="tdTheme" aria-label="Appearance">${ico('palette')}<span class="tag">Appearance</span><span class="tg"><b>Appearance</b><small>Light, dark and themes</small></span></button>
@@ -92,7 +93,7 @@ function tdDecorate(){ const cv=document.getElementById('canvas'); if(!cv) retur
   if(S.view==='overview'&&S.w==null&&TD.missing&&TD.missing.length&&!cv.querySelector('.td-setup')){ const h=cv.querySelector('.hero, .ov, h1'); if(h){ const box=document.createElement('div'); box.className='td-setup rise';
       box.innerHTML=`<div class="sub"><b>${TD.missing.length===1?'One source':TD.missing.length+' sources'} would complete this funnel.</b> Sections that need them say "not tracked" until they are connected. Each refresh is hourly and stays inside every provider's limits.</div><div class="roles">${TD.missing.slice(0,6).map(m=>`<a class="td-cn" href="${tdInt(m.category)}">${esc(m.label)}</a>`).join('')}</div>`;
       (h.closest('.ov')||h).insertAdjacentElement('afterend',box); } }
-  tdChecks(cv); tdDash(cv); tdMotion(cv); }
+  tdFunnel(cv); tdChecks(cv); tdDash(cv); tdMotion(cv); }
 /* ---------- weekly checks: the weekly cycle's runs for this funnel (GET /api/checks), on the Overview ---------- */
 let tdCk=null, tdCkBusy=false;
 const tdH = s => String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -123,6 +124,46 @@ function tdChecks(cv){ if(S.view!=='overview'||S.w!=null||!TD.funnel||!TD.funnel
   if(!tdCk){ if(!tdCkBusy){ tdCkBusy=true; fetch('/api/checks?funnel='+tdq(TD.funnel.id),{credentials:'same-origin'}).then(r=>r.ok?r.json():{error:true}).catch(()=>({error:true})).then(d=>{ tdCk=d||{error:true}; tdDecorate(); }); } return; }
   const all=cv.querySelectorAll('section.os'), at=all[all.length-1]; if(!at) return;
   const sec=document.createElement('section'); sec.className='os td-checks'; sec.setAttribute('aria-label','Weekly checks'); sec.innerHTML=tdChecksHtml(); at.insertAdjacentElement('afterend',sec); }
+/* ---------- the funnel end to end: every step from page visit to payment, per session, on the Overview ---------- */
+function tdFunnelHtml(F){
+  const OS=esc(F.os_product||'Front-end offer'), R=F.rows||[], T=F.totals||{}, NT='<span class="na">not tracked</span>';
+  const cur=x=>nn(x)?'__KIT_CURRENCY_SYMBOL__'+x.toLocaleString('__KIT_LOCALE__',{maximumFractionDigits:2,minimumFractionDigits:x%1?2:0}):NT;
+  const n=x=>nn(x)?f0(x):NT;
+  const pg=k=>r=>r.pages&&r.pages[k]!=null?n(r.pages[k]):NT, snd=r=>{ if(!r.sends) return NT; const s=r.sends; return f0((s.email||0)+(s.whatsapp||0)+(s.sms||0)+(s.linkedin||0))+`<small class="tdf-s">${[['email','email'],['whatsapp','WhatsApp'],['sms','SMS']].filter(([k])=>s[k]).map(([k,l])=>f0(s[k])+' '+l).join(', ')}</small>`; };
+  const att=r=>nn(r.attended)?f0(r.attended)+(r.replay?`<small class="tdf-s">${f0(r.live)} live, ${f0(r.replay)} replay</small>`:''):(r.upcoming?'<span class="na">after the session</span>':NT);
+  const after=f=>r=>r.upcoming?'<span class="na">after the session</span>':f(r);
+  const steps=[
+    ['Registration page visitors',pg('registration'),T.pages?n(T.pages.registration):NT,'People who opened the registration page (one per visitor and session; tests and link scanners left out)'],
+    ['Registered',r=>n(r.registered),n(T.people_registered),'People registered for the session. The total counts each person once, over the finished sessions'],
+    ['Upsell page visitors ('+OS+')',pg('upsell'),T.pages?n(T.pages.upsell):NT,'People who saw the '+OS+' offer after registering'],
+    [OS+' purchases',r=>nn(r.os_buyers)?f0(r.os_buyers)+(r.os_revenue?`<small class="tdf-s">${cur(r.os_revenue)}</small>`:''):NT,nn(T.os_buyers)?f0(T.os_buyers)+(T.os_revenue?`<small class="tdf-s">${cur(T.os_revenue)}</small>`:''):NT,'Paid and not refunded, before the session'],
+    ['Confirmation page visitors',pg('confirmation'),T.pages?n(T.pages.confirmation):NT,'People who reached the confirmation page'],
+    ['Attended',att,n(T.people_attended),'Live or replay. The total counts each person once'],
+    ['Surveys completed',after(r=>n(r.surveys)),n(T.surveys),'People who filled in the session survey'],
+    ['Offer clicks',after(r=>n(r.offer_clicks)),n(T.offer_clicks),'Clicks on the session\'s offer links, from the session start until the next session starts'],
+    ['Recording page visitors',after(pg('recording')),T.pages?n(T.pages.recording):NT,'People who opened the recording page after the session'],
+    ['Calls booked',after(r=>n(r.calls)),'','Sales calls booked by people who attended, counted at the last session they attended'],
+    ['Customers',after(r=>n(r.customers)),n(T.customers),'Paying customers, counted at the last session they attended. The total includes people who never attended'],
+    ['Revenue',after(r=>cur(r.revenue)),cur(T.revenue),'Cash received in '+esc(F.currency)+'. Other currencies are converted at the day’s rate'],
+    ['Messages sent',snd,T.sends?snd({sends:T.sends}):NT,'Emails, WhatsApp and SMS sent to people in this funnel in the run-up to each session'],
+    ['Cost',r=>nn(r.cost)?cur(r.cost):NT,nn(T.cost)?cur(T.cost):NT,'Messaging and entered costs dated to the session. The total covers the finished sessions'],
+    ['Cost per registration',r=>nn(r.cost_per_registration)?cur(r.cost_per_registration):NT,nn(T.cost_per_registration)?cur(T.cost_per_registration):NT,'Cost divided by people registered'],
+  ];
+  const head=`<tr><th class="l">Step</th>${R.map(r=>`<th>${esc(F.prefix||'W')}${r.n}<small class="tdf-s">${esc(dfmt(r.date))}${r.upcoming?', next':''}</small></th>`).join('')}<th>Total</th></tr>`;
+  const body=steps.map(([l,f,tot,tip])=>`<tr><td class="l" data-tip="${tdH(tip)}"><b>${l}</b></td>${R.map(r=>`<td${r.upcoming?' class="tdf-up"':''}>${f(r)}</td>`).join('')}<td class="tdf-t">${tot}</td></tr>`).join('');
+  const tr=F.traffic||[], trMax=Math.max(1,...tr.map(x=>x.visitors));
+  const traffic=tr.length?`<div class="tdf-bars">${tr.slice(0,8).map(x=>`<div class="tdf-bar"><span class="k">${tdH(x.source)}</span><span class="b"><i style="width:${Math.max(2,Math.round(x.visitors/trMax*100))}%"></i></span><span class="v">${f0(x.visitors)}</span></div>`).join('')}</div>`:`<div class="state"><b>Traffic by source</b>Connect Tantra tracking to see where visitors come from.</div>`;
+  const P=F.pipeline, st=P?Object.entries(P.stages||{}):[];
+  const pipe=P?`<p class="q" style="margin-top:6px">${cur(P.value)} <span class="na" style="font-size:15px">in ${f0(P.open_deals)} open deal${P.open_deals===1?'':'s'}</span></p>${st.length?`<div class="tdf-bars">${st.map(([k,v])=>`<div class="tdf-bar"><span class="k">${tdH(k)}</span><span class="v">${f0(v.deals)} · ${cur(v.value)}</span></div>`).join('')}</div>`:''}`:`<div class="state"><b>Open pipeline</b>Connect the sales pipeline to see open deals.</div>`;
+  const notes=(F.notes||[]).map(x=>`<p class="sub">${tdH(x)}</p>`).join('');
+  const sumNote=nn(T.registrations_sum)&&nn(T.people_registered)&&T.registrations_sum!==T.people_registered?`<p class="q-sub">${f0(T.people_registered)} people registered across the sessions so far. Counted per session that is ${f0(T.registrations_sum)}, because some people registered for more than one.</p>`:'';
+  return `<div class="sec-h"><div class="h2">Funnel end to end</div><span class="sp"></span><span class="na" style="font-size:14px">Every step from the page visit to the payment, per session</span></div>${sumNote}
+   <div class="tw"><table class="tdf"><thead>${head}</thead><tbody>${body}</tbody></table></div>
+   <div class="cols c2 sec"><div><h3 class="lbl tdc-h">Registration page visitors by source</h3>${traffic}</div><div><h3 class="lbl tdc-h">Open pipeline</h3>${pipe}</div></div>${notes}`; }
+function tdFunnel(cv){ if(S.view!=='overview'||S.w!=null||cv.querySelector('.td-funnel')) return;
+  const F=MODEL.extras&&MODEL.extras.funnel; if(!F||!(F.rows||[]).length) return;
+  const all=cv.querySelectorAll('section.os'), at=all[all.length-1]; if(!at) return;
+  const sec=document.createElement('section'); sec.className='os td-funnel'; sec.setAttribute('aria-label','Funnel end to end'); sec.innerHTML=tdFunnelHtml(F); at.insertAdjacentElement('afterend',sec); }
 /* House copy rule: no em or en dashes anywhere a reader sees. The kit writes " \u2014 " between clauses and
    "\u2014" for a figure that is not recorded; both are rewritten as the page draws. */
 function tdDash(root){ const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT); const fix=[]; let n; while((n=w.nextNode())) if(/[\u2013\u2014]/.test(n.nodeValue)) fix.push(n);

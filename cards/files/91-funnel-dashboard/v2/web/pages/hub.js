@@ -33,6 +33,7 @@ function applyTheme() {
 const I = {
   funnels: '<path d="M4 5h16l-6 7v6l-4 2v-8z"/>', integrations: '<circle cx="6" cy="6" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.4 6h7.2M6 8.4v7.2M18 8.4v7.2M8.4 18h7.2"/>',
   theme: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>', out: '<path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
+  control: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   brand: '<path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/>' };
 const ico = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k] || ''}</svg>`;
 const initials = s => String(s || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
@@ -43,6 +44,8 @@ function dock() {
    <div class="grp">This brand</div>
    ${it('/funnels?b=' + q(b.id || ''), 'funnels', 'Funnels', 'Every funnel and how it is doing', PAGE === 'funnels')}
    ${it('/integrations?b=' + q(b.id || ''), 'integrations', 'Integrations', `${H.conns.length} connected`, PAGE === 'integrations')}
+   ${it('/control', 'control', 'Control Panel', 'The whole engine, green and red', false)}
+   ${it('/analytics', 'control', 'Analytics', 'Every source, session and KPI in tables', false)}
    <div class="gap"></div>
    <button class="dk aux" id="brandBtn">${ico('brand')}<span class="tag">Brand settings</span><span class="tg"><b>Brand settings</b><small>Name, theme, exclusions</small></span></button>
    <button class="dk aux" id="modeBtn">${ico('theme')}<span class="tag">Light / dark</span><span class="tg"><b>Light / dark</b></span></button>
