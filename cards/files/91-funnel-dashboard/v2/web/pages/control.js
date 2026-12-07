@@ -16,11 +16,11 @@
 
   // ---------------------------------------------------------------- formatting
   const CUR = c => (c === 'INR' ? '₹' : c === 'GBP' ? '£' : c === 'USD' ? '$' : c === 'EUR' ? '€' : '$');
-  const pct = v => { if (v == null || isNaN(v)) return '·'; const x = v * 100; return (x === 0 ? '0' : x < 0.1 ? x.toFixed(2) : x < 10 ? x.toFixed(1) : x.toFixed(0)) + '%'; };
+  const pct = v => { if (v == null || isNaN(v)) v = 0; const x = v * 100; return (x === 0 ? '0' : x < 0.1 ? x.toFixed(2) : x < 10 ? x.toFixed(1) : x.toFixed(0)) + '%'; };
   const big = v => { const a = Math.abs(v); return a >= 1e6 ? (v / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.round(v).toLocaleString('en-GB'); };
-  const NC = 'Not configured';
+  const NC = 'Setup left';
   const fmt = (v, kind, cur) => {
-    if (v == null || v === '') return NC;
+    if (v == null || v === '' || (typeof v === 'number' && isNaN(v))) v = 0;
     if (typeof v === 'string') return v;
     if (kind === 'pct') return pct(v);
     if (kind === 'money') return CUR(cur) + big(v);
@@ -28,14 +28,14 @@
     if (kind === 'sec') return v >= 60 ? Math.floor(v / 60) + ' min ' + Math.round(v % 60) + ' s' : Math.round(v) + ' s';
     return big(v);
   };
-  const full = v => (v == null ? '·' : Math.round(v).toLocaleString('en-GB'));
+  const full = v => (v == null || isNaN(v) ? '0' : Math.round(v).toLocaleString('en-GB'));
   const rate = (a, b) => (b ? a / b : null);
   const ago = iso => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
   const VERD = { above: ['Above benchmark', 'ok'], within: ['Within benchmark', 'vi'], below: ['Below benchmark', 'no'], unmeasured: ['Not measured', 'mu'] };
   const verdictOf = (v, b) => (v == null || !b ? null : v < b.low ? 'below' : v > b.high ? 'above' : 'within');
-  const chip = vd => { const x = VERD[vd] || VERD.unmeasured; return `<span class="vd ${x[1]}">${x[0]}</span>`; };
-  const benchTxt = b => b ? `${pct(b.low)} low, ${pct(b.typical)} typical, ${pct(b.high)} high` : '·';
-  const dshort = iso => iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '·';
+  const chip = vd => { if (!VERD[vd] || vd === 'unmeasured') return ''; const x = VERD[vd]; return `<span class="vd ${x[1]}">${x[0]}</span>`; };
+  const benchTxt = b => b ? `${pct(b.low)} low, ${pct(b.typical)} typical, ${pct(b.high)} high` : 'No benchmark';
+  const dshort = iso => iso ? new Date(iso).toLocaleString('en-GB', { timeZone: 'Europe/London', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No date';
   const shortUrl = u => String(u || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
   const hostOf = u => { try { return new URL(/^https?:/.test(u) ? u : 'https://' + u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
   const utmOf = u => { try { const s = new URL(/^https?:/.test(u) ? u : 'https://' + u).searchParams; const o = {}; for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) if (s.get(k)) o[k.slice(4)] = s.get(k); return o; } catch (e) { return {}; } };
@@ -149,7 +149,7 @@
   };
 
   // ---------------------------------------------------------------- pills
-  const PILL = { on: ['On', 'on'], off: ['Off', 'off'], stalled: ['Stalled', 'st'], done: ['Live', 'on'], todo: ['To do', 'off'], na: [NC, 'off'], partial: ['Partly', 'st'] };
+  const PILL = { on: ['On', 'on'], off: ['Off', 'off'], stalled: ['Stalled', 'st'], done: ['Live', 'on'], todo: ['To do', 'off'], na: ['Setup left', 'st'], partial: ['Partly', 'st'] };
   const pill = (k, t) => { const x = PILL[k] || PILL.todo; return `<span class="pl ${x[1]}">${esc(t || x[0])}</span>`; };
 
   // ---------------------------------------------------------------- the current view
@@ -172,7 +172,7 @@
     const AT = m.attendance && !m.attendance.error ? m.attendance : null;
     if (!wm.length && AT && AT.avg_min != null) put('conversion', 'AWM', null, AT.avg_min, `average live watch minutes from WebinarJam (${AT.with_minutes} attendees with a watch time)`);
     else if (wm.length) put('conversion', 'AWM', null, Math.round(wm.reduce((a, x) => a + x.avg_watch * x.attended, 0) / wm.reduce((a, x) => a + x.attended, 0) * 10) / 10, 'average live watch minutes from WebinarJam');
-    else if (TERMS.AWM && !TERMS.AWM.value) put('conversion', 'AWM', null, null, 'watch minutes not read from the room yet: open the WebinarJam room node');
+    else if (TERMS.AWM && !TERMS.AWM.value) put('conversion', 'AWM', null, null, 'setup left: watch minutes from the room (open the WebinarJam room node)');
     const sms = (m.sequences || []).flatMap(q => q.steps || []).filter(x => x.channel === 'sms'), sS = sms.reduce((a, x) => a + (x.sent || 0), 0), sF = sms.reduce((a, x) => a + (x.failed || 0), 0);
     if (sS + sF) put('nurture', 'SDR', null, rate(sS, sS + sF), 'SMS reminders delivered ÷ SMS sent and failed (SMS only)');
     if (T.booked) put('revenue', 'WR', null, rate(T.bought || 0, T.booked), 'won deals ÷ people who booked a strategy call');
@@ -230,13 +230,16 @@
     const SQ = Array.isArray(m.sequences) ? m.sequences : [];
     const AN = (m.analytics && m.analytics.hosts) || {};
     const L4 = lastN(m, 4), PAY = payments(m), ROOM = m.room && !m.room.error ? m.room : null;
-    return { m, L, N, E, KS, TERMS, S, CH, P, C, LK, SQ, AN, PAY, ROOM, RH: m.reg_hosts || {}, T: m.totals || {}, T4: ONE() ? (m.totals || {}) : L4.T, N4: ONE() ? 1 : L4.n, TR: m.traffic || { hosts: [], cf: [], ga: [], events: {}, bySource: {} } };
+    const FL = g => { const o = {}; for (const l of Object.values(L)) if (g === 'cold' ? l.group === 'cold' : g === 'warm' ? l.group === 'warm' : l.group !== 'cold' && l.group !== 'warm') for (const [k, v] of Object.entries(l.agg || {})) o[k] = (o[k] || 0) + (v || 0); return o; };
+    const CW = { cold: FL('cold'), warm: FL('warm'), none: FL('none') };
+    return { m, L, N, E, KS, TERMS, S, CH, P, C, LK, SQ, AN, PAY, ROOM, CW, RH: m.reg_hosts || {}, T: m.totals || {}, T4: ONE() ? (m.totals || {}) : L4.T, N4: ONE() ? 1 : L4.n, TR: m.traffic || { hosts: [], cf: [], ga: [], events: {}, bySource: {} } };
   }
   const camps = (P, fam) => (P.calendar || []).filter(c => fam === 'cold' ? c.temp === 'cold' : c.family === fam);
   const onCount = list => list.filter(c => c.on).length;
   const campPill = list => { const on = onCount(list), st = list.filter(c => c.state === 'stalled').length; return st ? pill('stalled', `${st} stalled`) : on ? pill('on', `${on} on`) : list.length ? pill('done', 'All sent') : pill('off'); };
   // which stage a sequence serves: the webinar board is nurture, the sales board is the deal pipeline, long-term nurture is growth
-  const seqStage = s => /nurture|reschedule|closed lost|52|attended|missed|replay|survey|purchased|nudge/i.test(s.name) ? 6 : s.pipeline === 'sales' ? 5 : 3;
+  // 7 = post-webinar follow-ups (attended, missed, replay, survey, purchase): data group of its own, drawn in the Reminder engine (Adi, 5 Dec 2026).
+  const seqStage = s => /nurture|reschedule|closed lost|52/i.test(s.name) ? 6 : s.pipeline === 'webinar' && /attended|missed|replay|survey|purchased|nudge/i.test(s.name) ? 7 : s.pipeline === 'sales' ? 5 : 3;
   const MSG = st => st.channel !== 'slack' && st.channel !== 'task'; // slack alerts and rep tasks are not messages to people
 
   // ---------------------------------------------------------------- versions (templates, titles, messages, posts), ranked
@@ -244,15 +247,15 @@
     const g = {};
     for (const c of list) {
       const k = by === 'title' ? (c.event || '(no title)') : (c.body || '(no text)').slice(0, 140);
-      const x = g[k] = g[k] || { title: c.event || '', body: c.body || '', starts: c.starts, n: 0, sent: 0, yes: 0, reg: 0, live: 0, booked: 0, codes: new Set(), sessions: new Set(), landing: c.landing };
-      x.n++; x.sent += c.sent || 0; x.yes += (c.yes || 0) + (c.maybe || 0); x.reg += c.reg || 0; x.live += c.live || 0; x.booked += c.booked || 0;
+      const x = g[k] = g[k] || { title: c.event || '', body: c.body || '', starts: c.starts, n: 0, sent: 0, yes: 0, reg: 0, live: 0, booked: 0, bought: 0, codes: new Set(), sessions: new Set(), landing: c.landing };
+      x.n++; x.sent += c.sent || 0; x.yes += (c.yes || 0) + (c.maybe || 0); x.reg += c.reg || 0; x.live += c.live || 0; x.booked += c.booked || 0; x.bought += c.bought || 0;
       if (c.code) x.codes.add(c.code.toUpperCase()); if (c.session) x.sessions.add(c.session);
     }
     const rows = Object.values(g).map(x => ({ name: by === 'title' ? x.title : `"${x.body.slice(0, 90)}…"`, pv: { kind: 'calendar', subject: x.title, text: x.body, when: x.starts, link: x.landing },
       sub: `${x.n} campaigns · ${[...x.sessions].join(', ')} · waves ${[...x.codes].slice(0, 8).join(' ')}`,
-      vals: [x.sent, rate(x.yes, x.sent), x.reg, x.sent ? x.reg / x.sent * 1000 : null, x.live, x.booked] }));
-    return { what: by === 'title' ? 'Invite titles' : 'Invite texts', cols: [['Invites sent'], ['Answered yes or maybe', 'pct'], ['Registrations'], ['Registrations per 1,000 invites', 'dec'], ['Attended live'], ['Calls booked']], rows, rank: 3, min: r => r.vals[0] >= 1000,
-      note: 'Registrations, live attendees and calls are shared across the campaigns of a wave by invites sent.' };
+      vals: [x.sent, rate(x.yes, x.sent), x.reg, x.sent ? x.reg / x.sent * 1000 : null, x.live, x.booked, x.bought, x.bought * offerAcv()] }));
+    return { what: by === 'title' ? 'Invite titles' : 'Invite texts', cols: [['Invites sent'], ['Answered yes or maybe', 'pct'], ['Registrations'], ['Registrations per 1,000 invites', 'dec'], ['Attended live'], ['Calls booked'], ['Deals won', 'dec'], ['Revenue', 'usd']], rows, rank: 3, min: r => r.vals[0] >= 1000,
+      note: 'Every version is followed to revenue: registrations, live attendees, calls, deals won and revenue (deals won × offer ACV) are shared across the campaigns of a wave by invites sent.' };
   }
   function liVersions(list) {
     return { what: 'LinkedIn campaigns (sender and persona)', cols: [['Messages sent'], ['Replies'], ['Reply rate', 'pct'], ['Queued']],
@@ -265,10 +268,13 @@
     for (const s of SQ) if (!stage || seqStage(s) === stage) for (const st of s.steps) if (st.channel === ch) rows.push({ seq: s.name, n: st.n, name: `${s.name} · step ${st.n}${st.subject ? ': ' + st.subject : ''}`, pv: { kind: ch, subject: st.subject, text: st.text || '' },
       sub: `${s.status}${st.draft ? ' · step is a draft' : ''} · ${s.pipeline} board${st.wait ? ' · ' + st.wait : ''}`, vals: [st.sent, st.failed, st.skipped, st.clicks, rate(st.clicks, st.sent)] });
     return { what: `${CHN[ch] || ch} templates`, cols: [['Sent'], ['Failed'], ['Skipped'], ['Link clicks'], ['Click rate', 'pct']], rows, rank: 4, min: r => r.vals[0] >= 20,
-      note: 'Opens are not tracked on these sends; clicks come from the funnel\'s tracked links per sequence step.' };
+      note: 'Clicks come from the funnel\'s tracked links per sequence step. Setup left: open tracking is off on these sends.' };
   }
+  // Real examples only (Adi, 5 Dec 2026): test posts, publishing checks and posts taken down are never shown as examples.
+  const TESTPOST = /\b(test(ing)? (post|tantra)|publishing check|app review|removed shortly|deleted right after)\b/i;
+  const realPost = p => p && !p.removed && !TESTPOST.test(`${p.text || ''} ${p.snippet || ''}`);
   function postVersions(top, net) {
-    const rows = (top || []).filter(p => !net || (p.network || '').toLowerCase() === net).map(p => ({ name: `"${p.snippet.slice(0, 90)}…"`, pv: { kind: 'post', text: p.text || p.snippet, avatar: p.avatar || null, media: p.media || [], account: person(p.account), net: (p.network || '').toLowerCase(), at: p.at, impressions: p.impressions, engagements: p.engagements }, sub: `${person(p.account)} · ${p.network} · ${dshort(p.at)}`, link: p.link, vals: [p.impressions, p.engagements, rate(p.engagements, p.impressions)] }));
+    const rows = (top || []).filter(realPost).filter(p => !net || (p.network || '').toLowerCase() === net).map(p => ({ name: `"${p.snippet.slice(0, 90)}…"`, pv: { kind: 'post', text: p.text || p.snippet, avatar: p.avatar || null, media: p.media || [], account: person(p.account), net: (p.network || '').toLowerCase(), at: p.at, impressions: p.impressions, engagements: p.engagements }, sub: `${person(p.account)} · ${p.network} · ${dshort(p.at)}`, link: p.link, vals: [p.impressions, p.engagements, rate(p.engagements, p.impressions)] }));
     return { what: 'Posts', cols: [['Impressions'], ['Engagements'], ['Engagement rate', 'pct']], rows, rank: 1, min: r => r.vals[0] != null };
   }
   function seqVersions(SQ) {
@@ -278,7 +284,7 @@
   }
   function pageVersions(h) { return { what: 'Pages on this host', cols: [['Page views by people']], rows: Object.entries(h.pages || {}).sort((a, b) => b[1] - a[1]).map(([p, n]) => ({ name: p, vals: [n] })), rank: 0, min: () => true }; }
   function ranked(v) { if (!v || !v.rows.length) return null; const ok = v.rows.filter(v.min || (() => true)); const key = r => (r.vals[v.rank] == null ? -1 : r.vals[v.rank]); const rows = [...v.rows].sort((a, b) => key(b) - key(a)); const best = ok.length > 1 ? ok.reduce((a, b) => key(b) > key(a) ? b : a) : null; rows.forEach(r => { r.best = r === best; }); return { ...v, rows }; }
-  const vfmt = (v, k) => v == null ? '·' : k === 'pct' ? pct(v) : k === 'dec' ? (Math.round(v * 100) / 100).toLocaleString('en-GB') : full(v);
+  const vfmt = (v, k) => v == null ? (k === 'pct' ? '0%' : k === 'usd' ? '$0' : '0') : k === 'usd' ? '$' + Math.round(v).toLocaleString('en-US') : k === 'pct' ? pct(v) : k === 'dec' ? (Math.round(v * 100) / 100).toLocaleString('en-GB') : full(v);
   const nTemplates = x => (x.versions || []).filter(Boolean).reduce((s, v) => s + v.rows.filter(r => r.pv).length, 0);
 
   // ---------------------------------------------------------------- links per channel (from the funnel's tracked links)
@@ -306,8 +312,18 @@
     const t = []; const add = o => { if (o.state !== 'done') o.state = 'todo'; t.push(o); return o; };
     const term = k => TERMS[k] ? TERMS[k].value : null;
     const a = T;
-    const laneSteps = l => (l.steps || []).flatMap(s => (s.kpis || []).map(k => [`${s.title}: ${k[1]}`, fmt(k[0], k[2]), k[3] ? verdictOf(k[0], k[3]) : null]));
-    const notConfigured = (stage, col, title, lg, why) => add({ id: `nc_${stage}_${col}_${title.replace(/\W+/g, '')}`, stage, col, logo: lg, title, pill: pill('na'), state: 'todo', nc: true, kpis: [], why });
+    // Cold (calendar invites to jointantra.com) and warm (every other channel) registrants, counted apart everywhere (Adi, 5 Dec 2026).
+    const CO = c.CW.cold, WA = c.CW.warm, NO = c.CW.none;
+    const CWK = { reg: ['Registrations'], rsvp: ['Registered by RSVP'], page: ['Registered on a page'], direct: ['Straight into the room'], upcoming: ['Registered for upcoming sessions'], due: ['Registered for held sessions'],
+      live: ['Attended live'], missed: ['Missed the live session'], replay: ['Watched the replay'], booked: ['Calls booked'], bought: ['Deals won'],
+      sur: ['Show-up rate', 'pct', o => rate(o.live || 0, o.due || 0)], replay_rate: ['Replay rate', 'pct', o => rate(o.replay || 0, o.missed || 0)], br: ['Booking rate', 'pct', o => rate(o.booked || 0, o.live || 0)] };
+    const cwRows = ks => ks.map(k => { const [l, kind, f] = CWK[k]; const g = o => f ? f(o) : o[k] || 0; return [l, g(CO), g(WA), g(NO), kind]; });
+    const TAGV = (c.TR || {}).byTag || {}, TAGOF = { cold_cal: 'cal', warm_cal: 'cal_w', missed_cal: 'cal_m', li_profile: 'li_profile', li_out: 'li_dm' };
+    const calVis = (TAGV.cal || 0) + (TAGV.cal_w || 0) + (TAGV.cal_m || 0);
+    const trk = (l, k) => k[2] !== 'track' ? k : /profile/.test(k[1]) ? [TAGV.li_profile || 0, 'visits from profile links (Tantra tracking)'] : [calVis, 'calendar invite link visits, all waves (Tantra tracking)'];
+    const laneSteps = l => (l.steps || []).flatMap(s => (s.kpis || []).map(k0 => { const k = trk(l, k0); return [`${s.title}: ${k[1]}`, fmt(k[0], k[2]), k[3] ? verdictOf(k[0], k[3]) : null]; }));
+    const NCK = { 1: [[0, 'Registered'], [0, 'Attended live'], [0, 'Calls booked']], 3: [[0, 'Messages sent'], [0, 'Link clicks'], [0, 'Show-ups']], 5: [[0, 'Messages sent'], [0, 'Replies'], [0, 'Deals won']], 6: [[0, 'Messages sent'], [0, 'Link clicks'], [0, 'Registrations back']], 7: [[0, 'Messages sent'], [0, 'Link clicks'], [0, 'Calls booked']] };
+    const notConfigured = (stage, col, title, lg, why) => add({ id: `nc_${stage}_${col}_${title.replace(/\W+/g, '')}`, stage, col, logo: lg, title, pill: pill('na'), state: 'todo', nc: true, kpis: NCK[stage] || NCK[3], why });
 
     // ---- Stage 1 Traffic generation
     const icps = (P.icps || []).filter(i => i.active);
@@ -316,12 +332,13 @@
       personas: icps, hover: [],
       why: 'The ideal customer profiles every prospect is scored against, and the lists built from them', detail: detailTargeting });
 
-    { const PL = P.lists || [], ppl = PL.reduce((s, l) => s + (l.count || 0), 0), calL = PL.filter(l => l.channel === 'calendar' && l.temp === 'cold');
-      const fresh = calL.filter(l => !(l.used_by || []).length), freshN = fresh.reduce((s, l) => s + (l.count || 0), 0);
-      add({ id: 'pr_lists', stage: 1, span: true, logo: 'lists', title: 'Prospect lists', pill: pill(PL.length ? (freshN ? 'on' : 'partial') : 'off', freshN ? `${full(freshN)} not invited yet` : 'Every cold list used'), state: PL.length ? 'done' : 'todo',
-        kpis: [[PL.length, 'Prospect lists'], [ppl, 'Prospects on the lists'], [freshN, 'On cold calendar lists not invited yet']],
-        plists: PL.map(l => ({ ...l, res: (c.m.list_res || {})[l.name] || null })), hover: [],
-        why: 'Every list built from the target personas, which campaigns used it, and the fresh people left for the next waves', detail: detailLists }); }
+    // One master prospect list is the source of every campaign (Adi, 5 Dec 2026): its size, what is usable and how many
+    // prospects fit each persona, matched programmatically on every persona detail the list holds.
+    { const ML = P.master;
+      if (ML) add({ id: 'pr_lists', stage: 1, span: true, logo: 'lists', title: 'Prospect list', pill: pill('on', 'One master list'), state: 'done',
+        kpis: [[ML.rows, 'Prospects on the master list'], [ML.usable, 'Usable: work email, never declined'], [ML.any_persona, 'Fit at least one persona']],
+        master: ML, hover: [],
+        why: 'The one prospect list every campaign draws from, and how many of its prospects fit each persona', detail: detailMaster }); }
     const laneTile = (id, col, lg, fam, reachLabel, extra) => {
       const l = L[id]; if (!l) return null;
       const list = fam ? camps(P, fam) : id === 'li_out' ? (P.linkedin || []) : [];
@@ -353,7 +370,13 @@
     laneTile('li_out', 'li', 'linkedin', null, 'Prospects messaged', list => ({ hover: [...laneSteps(L.li_out || {}), ['Main app: messages sent', full(liSent)], ['Main app: replies', `${full(liRep)} (${pct(rate(liRep, liSent))})`], ...liApp.filter(x => x.sent).map(x => [x.name.replace(/^Webinar ICP - /, ''), `${full(x.sent)} sent · ${full(x.replied)} replies`])], senders: liIds, versions: [ranked(liVersions(list))], tplNote: 'The connection request and message texts of these campaigns are kept in the main app, which does not share them, so they cannot be previewed here yet.' }));
     laneTile('li_profile', 'li', 'linkedin', null, null, () => ({ senders: liIds, sendersLabel: 'Profile links of' }));
     // Email, WhatsApp, SMS, calls, ads, newsletter (outreach)
-    if (!laneTile('cold_email', 'email', 'gmail', null, 'Emails sent')) { const x = notConfigured(1, 'email', 'Cold email', 'gmail', 'No cold email campaign yet.'); x.domains = []; }
+    {
+      // Cold email sender pool (Adi, 5 Dec 2026): every connected Gmail account in the main app, accounts on blocklisted domains left out.
+      const pool = calIds.map(a => ({ ...a, net: 'gmail' })), bad = pool.filter(a => (domOf(a.name) || {}).listed).length;
+      const px = { senders: pool, sendersLabel: `Cold email sender pool: ${full(pool.length - bad)} usable of ${full(pool.length)} connected Gmail accounts`, domains: cd,
+        warn: bad ? [`${full(bad)} accounts sit on blocklisted domains and are left out of the pool`] : [] };
+      if (!laneTile('cold_email', 'email', 'gmail', null, 'Emails sent', () => px)) Object.assign(notConfigured(1, 'email', 'Cold email', 'gmail', 'No cold email campaign has run yet. Campaigns are created in the Tantra main app with the accounts below; accounts on blocklisted domains are left out of the pool.'), px);
+    }
     notConfigured(1, 'wa', 'WhatsApp outreach', 'whatsapp', 'WhatsApp is used for reminders only. No WhatsApp outreach to prospects is set up.');
     notConfigured(1, 'sms', 'SMS outreach', 'sms', 'SMS is used for reminders only. No SMS outreach to prospects is set up.');
     notConfigured(1, 'call', 'AI call outreach', 'phone', 'No AI calling to prospects is set up.');
@@ -365,7 +388,7 @@
     add({ id: 'ln_content', stage: 1, col: 'social', logo: 'social', title: 'Content engine', pill: pill(ctt.published ? 'on' : 'off', ctt.published ? `${ctt.published} posts in 90 days` : 'Nothing posted'), state: ctt.published ? 'done' : 'todo',
       kpis: [[ctt.impressions, 'Impressions'], [ctr.clicks, 'Link clicks to our pages'], [ctr.signups, 'Sign-ups from posts']],
       senders: pubs.map(p => ({ name: p.name, addr: `${p.network}${p.username ? ' @' + p.username : ''}`, state: p.connected ? 'done' : 'todo', net: p.key })), sendersLabel: 'Publishing as',
-      hover: [['Posts made (90 days)', full(ctt.posts)], ['Published', full(ctt.published)], ['Failed', full(ctt.failed)], ['Engagements', full(ctt.engagements)], ['Engagement rate', ctt.rate || '·'], ['Visits to our pages', full(ctr.visits)],
+      hover: [['Posts made (90 days)', full(ctt.posts)], ['Published', full(ctt.published)], ['Failed', full(ctt.failed)], ['Engagements', full(ctt.engagements)], ['Engagement rate', ctt.rate || '0%'], ['Visits to our pages', full(ctr.visits)],
         ...(ctr.by_network || []).map(n => [`From ${n.network}`, `${full(n.visits)} visits · ${full(n.clicks)} clicks · ${full(n.signups)} sign-ups`])],
       links: (ctr.links || []).slice(0, 4).map(x => ({ url: 'https://' + x.to, note: `${full(x.clicks)} clicks from ${x.network}` })),
       why: 'Posts published from the CRM Content engine, how they did, and the traffic they sent to our pages. 90 days.', versions: [ranked(postVersions(ct.top))], detail: detailContent });
@@ -373,12 +396,13 @@
       const n = (ct.networks || []).find(x => x.key === k) || {}; const tr = (ctr.by_network || []).find(x => x.network_key === k || (x.network || '').toLowerCase() === k) || {};
       const accs = pubs.filter(p => p.key === k); const prof = (ct.profiles || []).filter(p => p.key === k);
       if (!accs.length) { notConfigured(1, 'social', NET[k], k, `No ${NET[k]} account is connected in the Content engine.`); continue; }
-      const tracked = n.impressions != null;
-      add({ id: 'net_' + k, stage: 1, col: 'social', logo: k, title: NET[k], pill: tracked ? pill(accs.every(x => x.connected) ? 'on' : 'partial', `${n.posts || 0} posts`) : pill('na', 'Tracking not configured'), state: tracked && accs.every(x => x.connected) ? 'done' : 'todo',
-        kpis: [[n.posts || 0, 'Posts (90 days)'], [n.impressions, 'Impressions'], [tr.clicks != null ? tr.clicks : null, 'Clicks to our pages']],
+      // A network with no live post has nothing to read (0); only a read the engine cannot make at all is setup left (5 Dec 2026).
+      const blk = prof.find(p => p.blocked), posts = n.posts || 0, tracked = !blk;
+      add({ id: 'net_' + k, stage: 1, col: 'social', logo: k, title: NET[k], pill: blk ? pill('na', 'Setup left: API credits') : pill(accs.every(x => x.connected) ? (posts ? 'on' : 'partial') : 'partial', posts ? `${posts} posts` : 'No live posts'), state: tracked && accs.every(x => x.connected) ? 'done' : 'todo',
+        kpis: [[posts, 'Live posts (90 days)'], [n.impressions || 0, 'Impressions'], [tr.clicks || 0, 'Clicks to our pages (Tantra tracking)']],
         senders: accs.map(p => ({ name: p.name, addr: p.username ? '@' + p.username : p.network, state: p.connected ? 'done' : 'todo', net: k })), sendersLabel: 'Posting as',
-        hover: prof.map(p => [person(p.name) + (p.username ? ' @' + p.username : ''), `${p.posts} posts · ${p.impressions == null ? 'impressions not read' : full(p.impressions) + ' impressions'}${p.note ? ' · ' + p.note : ''}`, p.connected ? null : 'below']),
-        warn: tracked ? [] : [`${NET[k]} posts are published, but their impressions and clicks are not read back yet`],
+        hover: prof.map(p => [person(p.name) + (p.username ? ' @' + p.username : ''), `${p.posts} posts${p.impressions == null ? '' : ' · ' + full(p.impressions) + ' impressions'}${p.note ? ' · ' + p.note : ''}`, p.connected ? null : 'below']),
+        warn: blk ? [`Setup left: ${blk.note || NET[k] + ' numbers cannot be read yet'}`] : [],
         why: `${NET[k]} accounts connected in the Content engine and what they posted in 90 days`, versions: [ranked(postVersions(ct.top, k))], detail: detailContent });
     }
 
@@ -399,14 +423,14 @@
       return [
         { k: 'tantra', name: 'Tantra tracking', range: `${rng(later(from, W.tantra_since), to)} · tracking since ${dd(W.tantra_since)}`, ...tagNote('tantra', x => x.tantra),
           cells: [['Visits by people', h.ev.landing_page_viewed || 0], ['Form starts', h.ev.form_started || 0], ['Form submits', h.ev.form_submitted || 0]] },
-        { k: 'ga4', name: 'Google Analytics 4', range: gw ? (gw.first ? `${rng(gw.first, gw.last)} · GA4 live since ${dd(gw.live_since)}` : gw.live_since ? `Nothing in this window: GA4 went live ${dd(gw.live_since)}` : 'No GA4 data from this page yet') : (an.ga_error || 'not read yet'), ...tagNote('ga4', x => x.ga4),
-          cells: gw && !gw.first ? [['Sessions', gw.live_since ? 'not live yet' : 'no data yet'], ['Form starts', '·'], ['Sign-ups', '·']] : gw ? [['Sessions', gw.sessions], ['Engaged sessions', gw.engaged], ['Form starts (form_start)', gw.form_start], ['Sign-ups (generate_lead)', gw.generate_lead]] : [['Sessions', null], ['Form starts', null], ['Sign-ups', null]] },
-        { k: 'clarity', name: 'Microsoft Clarity', range: cl ? `${rng(clFrom, clAt)} · Clarity only gives the last 3 days${to && clFrom > to ? ', so this is after the picked webinar' : ''}` : (an.clarity_error || 'not read yet'), ...tagNote('clarity', x => x.clarity),
-          cells: cl ? [['Sessions by people', Math.max(0, (cl.sessions || 0) - (cl.bot_sessions || 0))], ['Form starts', 'not measured'], ['Sign-ups (reached thank-you)', cl.by_url ? cl.sign_ups : 'next read']] : [['Sessions', null], ['Form starts', 'not measured'], ['Sign-ups', null]] },
-        { k: 'cloudflare', name: 'Cloudflare', range: cf ? `${rng(later(from, W.cf_since), to)} · read since ${dd(W.cf_since)}` : 'not read', note: 'Requests for the page, mostly email link scanners: not visits',
-          cells: [['Page requests', cf ? cf.views : null], ['Form starts', 'not measured'], ['Sign-ups', 'not measured']] },
+        { k: 'ga4', name: 'Google Analytics 4', range: gw ? (gw.first ? `${rng(gw.first, gw.last)} · GA4 live since ${dd(gw.live_since)} · its reports land up to a day late` : gw.live_since ? `Nothing in this window: GA4 went live ${dd(gw.live_since)}` : 'No GA4 data from this page yet') : (an.ga_error || 'Setup left'), ...tagNote('ga4', x => x.ga4),
+          cells: gw && !gw.first ? [['Sessions', 0], ['Form starts', 0], ['Sign-ups', 0]] : gw ? [['Sessions', gw.sessions], ['Engaged sessions', gw.engaged], ['Form starts (form_start)', gw.form_start], ['Sign-ups (generate_lead)', gw.generate_lead]] : [['Sessions', 0], ['Form starts', 0], ['Sign-ups', 0]] },
+        { k: 'clarity', name: 'Microsoft Clarity', range: cl ? `${rng(clFrom, clAt)} · Clarity only gives the last 3 days${to && clFrom > to ? ', so this is after the picked webinar' : ''}` : (an.clarity_error || 'Setup left'), ...tagNote('clarity', x => x.clarity),
+          cells: cl ? [['Sessions by people', Math.max(0, (cl.sessions || 0) - (cl.bot_sessions || 0))], ['Sign-ups (reached thank-you)', cl.sign_ups || 0]] : [['Sessions', 0], ['Sign-ups', 0]] },
+        { k: 'cloudflare', name: 'Cloudflare', range: cf ? `${rng(later(from, W.cf_since), to)} · read since ${dd(W.cf_since)}` : 'Setup left: Cloudflare analytics', note: 'Requests for the page, mostly email link scanners: not visits',
+          cells: [['Page requests', cf ? cf.views : 0]] },
       ].concat(host === COLD || /sellwithtantra/.test(host) ? [{ k: 'tantra', name: 'Registration log', range: rng(later(from, '2026-11-01'), to), cells: [['Sign-ups saved', RHn]], log: true }]
-        : [{ k: 'tantra', name: 'CRM registrations', range: 'Sign-ups on this page go straight into the CRM webinar board', cells: [['In this log', 'not here']], log: true }]);
+        : [{ k: 'tantra', name: 'Sign-ups on this page', range: 'Form submits (Tantra tracking); each one lands on the CRM webinar board', cells: [['Sign-ups', h.ev.form_submitted || 0]], log: true }]);
     }
     const hostTile = (host, flow, note) => {
       const h = H[host] || { ev: {}, pages: {}, src: {} }, cf = CF[host], g = TAG[host] || {}, an = AN[host] || {};
@@ -415,44 +439,63 @@
       const inl = []; for (const x of t) for (const lk of [...(x.links || [])]) if (hostOf(lk.url) === host) inl.push({ url: lk.url, from: x.title });
       const people = h.ev.landing_page_viewed || 0;
       return add({ id: 'h_' + host, stage: 2, row: 'land', flow, logo: 'web', title: host, pill: old ? pill('stalled', 'Blocklisted, retired') : pill(people ? 'on' : 'na', people ? 'Live' : 'No visits yet'), state: old ? 'todo' : 'done',
-        inbound: inl, kpis: [[people, 'Visits by people (Tantra tracking)'], [h.ev.form_started || 0, 'Form starts (Tantra tracking)'], [host === COLD || /sellwithtantra/.test(host) ? (c.RH[host] || {}).n || 0 : null, host === COLD || /sellwithtantra/.test(host) ? 'Sign-ups (registration log)' : 'Sign-ups (in the CRM board, not split by page)']],
+        inbound: inl, kpis: [[people, 'Visits by people (Tantra tracking)'], [h.ev.form_started || 0, 'Form starts (Tantra tracking)'], [host === COLD || /sellwithtantra/.test(host) ? (c.RH[host] || {}).n || 0 : h.ev.form_submitted || 0, host === COLD || /sellwithtantra/.test(host) ? 'Sign-ups (registration log)' : 'Sign-ups (form submits, Tantra tracking)']],
         traffic: old ? null : trackerRows(host, h, g, an, cf, c),
-        hover: [['Page views by people (Tantra tracking)', full(h.ev.page_viewed || 0)], ['Scrolled the page', full(h.ev.scroll_depth || 0)], ['Form starts per landing visit', people ? pct((h.ev.form_started || 0) / people) : '·'],
+        hover: [['Page views by people (Tantra tracking)', full(h.ev.page_viewed || 0)], ['Scrolled the page', full(h.ev.scroll_depth || 0)], ['Form starts per landing visit', people ? pct((h.ev.form_started || 0) / people) : '0%'],
           ...(ga ? [['GA4 engagement rate (since GA4 went live)', pct(ga.engagementRate)], ['GA4 average session (since GA4 went live)', fmt(ga.averageSessionDuration, 'sec')]] : []),
           ...(cl ? [['Clarity sessions (3 days)', full(cl.sessions)], ['Clarity average scroll depth', Math.round(cl.scroll_depth || 0) + '%'], ['Rage clicks', pct((cl.rage_click_pct || 0) / 100)], ['Dead clicks', pct((cl.dead_click_pct || 0) / 100)]] : []),
           
           ...Object.entries(h.src).sort((x, y) => y[1] - x[1]).slice(0, 5).map(([s, n]) => [`Visits from ${s}`, full(n)])],
-        why: note, versions: [ranked(pageVersions(h))], detail: () => detailHost(host) });
+        why: note, chain: old ? null : pageChain(host, h), versions: [ranked(pageVersions(h))], detail: () => detailHost(host) });
     };
     hostTile(COLD, 'cold', 'Cold traffic flow: the page every calendar invite links to');
     hostTile('webinar.sellwithtantra.com', 'cold', 'Old host, used until 15 Nov. On the Spamhaus DBL: never link it again');
     hostTile('webinar.jointantra.com', 'warm', 'Warm traffic flow: the funnel pages (registration, thank you, replay, plans)');
     hostTile('hello.jointantra.com', 'warm', 'Warm traffic flow: the second funnel on its own host');
-    add({ id: 'rg_rsvp', stage: 2, row: 'reg', flow: 'cold', logo: 'rsvp', title: 'Calendar RSVP sign-up', pill: pill('on', 'Auto-register on'), state: 'done', kpis: [[a.rsvp, 'Registered by RSVP'], [a.yes, 'Answered yes or maybe'], [rate(a.rsvp, a.yes), 'Yes to registered', 'pct']], hover: [['Yes rate, cold invites', pct(term('YMR'))], ['Yes rate, warm re-invites', pct(term('YMRW'))]], why: (N.rg_rsvp || {}).why, node: 'rg_rsvp' });
-    add({ id: 'rg_page', stage: 2, row: 'reg', flow: 'warm', logo: 'form', title: 'Landing page form', pill: pill('on'), state: 'done', kpis: [[a.page, 'Registered on a page'], [fh('form_started'), 'Form starts'], [rate(a.page, fh('form_started')), 'Form completion rate', 'pct']], hover: [], why: (N.rg_page || {}).why, node: 'rg_page' });
-    add({ id: 'rg_wj', stage: 2, row: 'reg', flow: 'warm', logo: 'wj', title: 'WebinarJam registration', pill: pill((N.rg_wj || {}).state === 'done' ? 'on' : 'off'), state: (N.rg_wj || {}).state, kpis: [[a.direct, 'Straight into the room'], [a.reg, 'In the room'], [rate(a.direct, a.reg), 'Share direct', 'pct']], hover: [], why: (N.rg_wj || {}).why, node: 'rg_wj' });
+    add({ id: 'rg_rsvp', stage: 2, row: 'reg', flow: 'cold', logo: 'rsvp', title: 'Calendar RSVP sign-up', pill: pill('on', 'Auto-register on'), state: 'done', kpis: [[CO.rsvp, 'Cold: registered by RSVP'], [WA.rsvp, 'Warm: registered by RSVP'], [rate(a.rsvp, a.yes), 'Yes to registered (all invites)', 'pct']], cw: cwRows(['rsvp', 'live', 'booked']), hover: [['Yes rate, cold invites', pct(term('YMR'))], ['Yes rate, warm re-invites', pct(term('YMRW'))]], why: (N.rg_rsvp || {}).why, node: 'rg_rsvp' });
+    add({ id: 'rg_page', stage: 2, row: 'reg', flow: 'warm', logo: 'form', title: 'Landing page form', pill: pill('on'), state: 'done', kpis: [[CO.page, 'Cold: registered on a page'], [WA.page, 'Warm: registered on a page'], [rate(a.page, fh('form_started')), 'Form completion rate (all pages)', 'pct']], cw: cwRows(['page', 'live', 'booked']), hover: [], why: (N.rg_page || {}).why, node: 'rg_page' });
+    add({ id: 'rg_wj', stage: 2, row: 'reg', flow: 'warm', logo: 'wj', title: 'WebinarJam registration', pill: pill((N.rg_wj || {}).state === 'done' ? 'on' : 'off'), state: (N.rg_wj || {}).state, kpis: [[CO.direct, 'Cold: straight into the room'], [WA.direct, 'Warm: straight into the room'], [NO.direct, 'No source tag: straight in']], cw: cwRows(['direct', 'reg']), hover: [], why: (N.rg_wj || {}).why, node: 'rg_wj' });
     const ut = L.untagged; if (ut) add({ id: 'ln_untagged', stage: 2, row: 'reg', flow: 'warm', logo: 'unknown', title: ut.title, pill: pill('st', 'No source tag'), state: 'todo', kpis: [[(ut.agg || {}).reg, 'Registrations'], [(ut.agg || {}).live, 'Attended live'], [(ut.agg || {}).booked, 'Calls booked']], hover: laneSteps(ut), why: ut.sub, detail: () => detailLane('untagged', []) });
-    add({ id: 'rg_crm', stage: 2, row: 'crm', span: true, logo: 'tantra', title: 'CRM webinar board', pill: pill('on'), state: 'done', kpis: [[a.reg, 'Registrations'], [(E.reg || {}).rate, 'Registered of people reached', 'pct'], [a.upcoming, 'Registered for upcoming sessions']], hover: [], why: 'Every registrant becomes a deal with session, source and links', node: 'rg_crm' });
+    add({ id: 'rg_crm', stage: 2, row: 'crm', span: true, logo: 'tantra', title: 'CRM webinar board', pill: pill('on'), state: 'done', kpis: [[CO.reg, 'Cold registrations'], [WA.reg, 'Warm registrations'], [NO.reg, 'Registrations with no source tag']], cw: cwRows(['reg', 'rsvp', 'page', 'direct', 'upcoming', 'live', 'booked']), hover: [], why: 'Every registrant becomes a deal with session, source and links', node: 'rg_crm' });
 
     // ---- Stage 3 nurture, 5 deal pipeline follow-ups, 6 growth: one box per channel, from the sequences that use it
     const chIds = (k, net) => ids(CH[k]).map(s => ({ ...s, net }));
     const seqBox = (stage, col, ch, lg, title, kp, extra) => {
+      const at = (extra && extra.at) || stage;
       const v = ranked(stepVersions(SQ, ch, stage)); const steps = v ? v.rows : [];
       const sent = steps.reduce((s, r) => s + (r.vals[0] || 0), 0), failed = steps.reduce((s, r) => s + (r.vals[1] || 0), 0), clicks = steps.reduce((s, r) => s + (r.vals[3] || 0), 0);
       const seqs = [...new Set(SQ.filter(s => seqStage(s) === stage && s.steps.some(x => x.channel === ch)).map(s => s.name))];
       const on = SQ.filter(s => seqStage(s) === stage && s.status === 'active' && s.steps.some(x => x.channel === ch)).length;
-      if (!steps.length && !(extra && extra.keep)) return notConfigured(stage, col, title, lg, `No ${CHN[ch] || ch} step in any ${stage === 3 ? 'pre-session webinar' : stage === 5 ? 'sales' : 'post-session or long-term nurture'} sequence.`);
-      return add({ id: `sq${stage}_${col}`, stage, col, logo: lg, title, pill: steps.length ? pill(on ? 'on' : 'off', `${on} of ${seqs.length} sequences on`) : pill('na'), state: on ? 'done' : 'todo',
+      if (!steps.length && !(extra && extra.keep)) return notConfigured(at, col, title, lg, `No ${CHN[ch] || ch} step in any ${stage === 3 ? 'pre-session webinar' : stage === 5 ? 'sales' : stage === 7 ? 'post-webinar follow-up' : 'long-term nurture or re-invite'} sequence.`);
+      return add({ id: `sq${stage}_${col}`, stage: at, col, logo: lg, title, pill: steps.length ? pill(on ? 'on' : 'off', `${on} of ${seqs.length} sequences on`) : pill('na'), state: on ? 'done' : 'todo',
         kpis: typeof kp === 'function' ? kp({ sent, failed, clicks }) : kp || [[sent, 'Messages sent'], [rate(failed, sent + failed), 'Failure rate', 'pct'], [clicks, 'Link clicks']],
         hover: seqs.length ? [['Sequences sending on this channel', `${seqs.length} · ${seqs.join('; ')}`]] : [], versions: [v], why: `${CHN[ch] || ch} steps of ${seqs.length} sequence${seqs.length === 1 ? '' : 's'}: ${seqs.join('; ')}`, detail: null, ...(extra || {}) });
     };
+    // AI calls get their own node per engine, with what stops them (draft, dry run) and the calls really placed (5 Dec 2026).
+    function aiCalls(stage, title, sub) {
+      const S0 = SQ.filter(s => seqStage(s) === stage && s.steps.some(x => x.channel === 'call'));
+      const v = ranked(stepVersions(SQ, 'call', stage));
+      if (!S0.length) return notConfigured(stage, 'call', title, 'phone', `No AI call step in any ${stage === 3 ? 'pre-session webinar' : stage === 5 ? 'sales' : 're-invite'} sequence.`);
+      const live = S0.filter(s => s.status === 'active' && !s.dry_run), cs = S0.reduce((o, s) => { const k = s.calls || {}; o.placed += k.placed || 0; o.done += k.done || 0; o.talked += k.talked || 0; return o; }, { placed: 0, done: 0, talked: 0 });
+      const why = s => s.status === 'active' ? (s.dry_run ? 'on, but in dry run: no call is placed' : 'on: calls go out') : `${s.status}${s.dry_run ? ' with dry run on' : ''}: no call goes out`;
+      const ag = CH.calls || {};
+      return add({ id: `ai${stage}`, stage, col: 'call', logo: 'phone', title, pill: live.length ? pill('on', `${live.length} of ${S0.length} calling`) : pill('off', S0.every(s => s.status !== 'active') ? 'Not live: draft or paused' : 'Dry run: no calls'), state: live.length ? 'done' : 'todo',
+        kpis: cs.placed ? [[cs.placed, 'AI calls placed'], [rate(cs.done, cs.placed), 'Connected rate', 'pct'], [rate(cs.talked, cs.placed), 'Talked 30 seconds or more', 'pct']] : [[0, 'AI calls placed'], [S0.filter(s => s.status !== 'active').length, 'Sequences not switched on'], [S0.filter(s => s.dry_run).length, 'Sequences in dry run']],
+        hover: [...S0.map(s => [s.name.replace(/:\s*/g, ', '), `${s.steps.filter(x => x.channel === 'call').length} call step${s.steps.filter(x => x.channel === 'call').length === 1 ? '' : 's'} · ${full((s.calls || {}).placed || 0)} placed`]), ['Calling numbers ready', `${full(ag.done || 0)} of ${full(ag.total || 0)}`]],
+        warn: live.length ? [] : S0.map(s => `${s.name} is ${why(s)}`),
+        versions: [v], why: `${sub}. ${live.length ? `${live.length} sequence${live.length === 1 ? '' : 's'} calling` : 'Nothing calls yet: ' + S0.map(s => `${s.name} is ${why(s)}`).join('; ')}`, senders: chIds('calls', 'phone'), detail: null });
+    }
     const stepRe = { 3: /webinar/i, 5: /^(?!.*webinar)/i, 6: /nurture|reschedule|attended|missed|replay|survey/i };
     const emailIds = chIds('reminder', 'gmail'); const remDom = (S.domains || []).filter(d => d.roles.includes('reminder') || d.roles.includes('service'));
     seqBox(3, 'email', 'email', 'gmail', 'Reminder emails', s => [[s.sent, 'Reminder emails sent'], [term('REOR'), 'Open rate', 'pct'], [rate(s.clicks, s.sent), 'Link click rate', 'pct']], { senders: emailIds, domains: remDom, links: chLinks(LK, 'Email', stepRe[3]), node: 'nu_email' });
     add({ id: 'nu_wjm', stage: 3, col: 'email', logo: 'wj', title: 'WebinarJam room emails', pill: pill((N.nu_wjm || {}).state === 'done' ? 'on' : 'off'), state: (N.nu_wjm || {}).state, kpis: [[null, 'Room emails sent'], [null, 'Open rate'], [(CH.webinarjam || {}).done, 'Senders ready']], senders: chIds('webinarjam', 'gmail'), domains: (S.domains || []).filter(d => d.roles.includes('webinarjam')), hover: [], why: (N.nu_wjm || {}).why, node: 'nu_wjm' });
     seqBox(3, 'wa', 'whatsapp', 'whatsapp', 'WhatsApp reminders', s => [[s.sent, 'Messages sent'], [term('WRR'), 'Read rate', 'pct'], [rate(s.clicks, s.sent), 'Link click rate', 'pct']], { senders: chIds('whatsapp', 'whatsapp'), links: chLinks(LK, 'WhatsApp', stepRe[3]) });
     seqBox(3, 'sms', 'sms', 'sms', 'SMS reminders', s => [[s.sent, 'Texts sent'], [rate(s.sent, s.sent + s.failed), 'Delivery rate (SMS only)', 'pct'], [rate(s.clicks, s.sent), 'Link click rate', 'pct']], { senders: chIds('sms', 'sms'), links: chLinks(LK, 'SMS', stepRe[3]) });
-    seqBox(3, 'call', 'call', 'phone', 'AI reminder calls', [[null, 'Calls made'], [term('CAR'), 'Answer rate', 'pct'], [(CH.calls || {}).done, 'Numbers ready']], { senders: chIds('calls', 'phone'), keep: true });
+    aiCalls(3, 'AI reminder calls', 'Calls 2 minutes after registering and 15 minutes before the session');
+    // Post-webinar follow-ups (attended, missed, replay, survey) run in the Reminder engine (Adi, 5 Dec 2026).
+    seqBox(7, 'email', 'email', 'gmail', 'Post-webinar follow-up emails', null, { at: 3, senders: emailIds, domains: remDom, links: chLinks(LK, 'Email', /attended|missed|replay|survey|purchased|nudge/i) });
+    seqBox(7, 'wa', 'whatsapp', 'whatsapp', 'Post-webinar follow-up WhatsApp', null, { at: 3, senders: chIds('whatsapp', 'whatsapp') });
+    seqBox(7, 'sms', 'sms', 'sms', 'Post-webinar follow-up SMS', null, { at: 3, senders: chIds('sms', 'sms') });
     const act = SQ.filter(r => r.status === 'active').length;
     add({ id: 'seq', stage: 3, span: true, logo: 'seq', title: 'Every follow-up sequence', pill: pill(act === SQ.length ? 'on' : 'partial', `${act} of ${SQ.length} on`), state: act === SQ.length ? 'done' : 'todo',
       kpis: [[act, 'Sequences on'], [SQ.length - act, 'Paused or draft'], [SQ.reduce((s, r) => s + r.steps.filter(MSG).reduce((x, y) => x + y.sent, 0), 0), 'Messages sent to people']],
@@ -461,8 +504,8 @@
     // ---- Stage 4 Conversion
     const live = E.live || {}, bk = E.booked || {};
     const nodeTile = (id, stage, lg, kpis, extra) => { const n = N[id] || {}; return add({ id, stage, span: true, logo: lg, title: n.title || id, pill: pill(n.state === 'done' ? 'on' : 'off'), state: n.state, kpis: kpis || (n.metrics || []).slice(0, 3).map(x => [x[0], x[1].replace(/^\w/, ch => ch.toUpperCase()), x[2]]), hover: (n.metrics || []).map(x => [x[1], fmt(x[0], x[2], n.currency)]), why: n.why, node: id, cur: n.currency, ...(extra || {}) }); };
-    add({ id: 'cv_live', stage: 4, span: true, logo: 'zoom', title: 'Live session', pill: pill(a.live ? 'on' : 'off'), state: (N.cv_live || {}).state, kpis: [[a.live, 'Attended live'], [live.rate, named('SUR'), 'pct'], [a.due, 'Registered for held sessions']], hover: [['Benchmark', benchTxt(live.bench)], ['Verdict', (VERD[verdictOf(live.rate, live.bench)] || VERD.unmeasured)[0]], ['Missed', full(a.missed)], [named('AWM'), term('AWM') ? fmt(term('AWM'), 'minutes') : 'Not measured yet'], ...(m.sessionRows || []).filter(r => r.held).map(r => [`Show-up ${new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, `${pct(r.show_up)} · ${full(r.attended)} of ${full(r.reg)}`])], why: (N.cv_live || {}).why, node: 'cv_live' });
-    add({ id: 'cv_replay', stage: 4, span: true, logo: 'replay', title: 'Replay', pill: pill(a.replay ? 'on' : 'off'), state: a.replay ? 'done' : 'todo', kpis: [[a.replay, 'Watched the replay'], [a.missed, 'Missed the live session'], [rate(a.replay, a.missed), named('RWR'), 'pct']], hover: [['Of everyone registered', pct(rate(a.replay, a.due))]], why: 'People who watched the replay instead of the live session', node: 'cv_live' });
+    add({ id: 'cv_live', stage: 4, span: true, logo: 'zoom', title: 'Live session', pill: pill(a.live ? 'on' : 'off'), state: (N.cv_live || {}).state, kpis: [[CO.live, 'Cold: attended live'], [WA.live, 'Warm: attended live'], [live.rate, named('SUR') + ' (all)', 'pct']], cw: cwRows(['due', 'live', 'sur']), hover: [['Benchmark', benchTxt(live.bench)], ['Verdict', (VERD[verdictOf(live.rate, live.bench)] || VERD.unmeasured)[0]], ['Missed', full(a.missed)], [named('AWM'), term('AWM') ? fmt(term('AWM'), 'minutes') : 'Not measured yet'], ...(m.sessionRows || []).filter(r => r.held).map(r => [`Show-up ${new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, `${pct(r.show_up)} · ${full(r.attended)} of ${full(r.reg)}`])], why: (N.cv_live || {}).why, node: 'cv_live' });
+    add({ id: 'cv_replay', stage: 4, span: true, logo: 'replay', title: 'Replay', pill: pill(a.replay ? 'on' : 'off'), state: a.replay ? 'done' : 'todo', cw: cwRows(['missed', 'replay', 'replay_rate']), kpis: [[a.replay, 'Watched the replay'], [a.missed, 'Missed the live session'], [rate(a.replay, a.missed), named('RWR'), 'pct']], hover: [['Of everyone registered', pct(rate(a.replay, a.due))]], why: 'People who watched the replay instead of the live session', node: 'cv_live' });
     { const AT0 = m.attendance && !m.attendance.error ? m.attendance : null, R0 = c.ROOM, rm = (R0 && R0.room) || {}, ss = ((R0 && R0.sessions) || []).filter(x => !x.next), wj = ss.filter(x => x.source === 'webinarjam');
       const ok = rm.api_key_saved && rm.webinar_id, last = ss.reduce((l, x) => !l || String(x.date) > String(l.date) ? x : l, null), dd = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
       add({ id: 'cv_att', stage: 4, span: true, logo: 'wj', title: 'WebinarJam room', pill: pill(ok ? 'on' : 'off', ok ? (rm.webinar_name || 'Webinar picked') : rm.api_key_saved ? 'Pick the webinar' : 'Not connected'), state: ok ? 'done' : 'todo',
@@ -470,32 +513,30 @@
         hover: ss.map(x => [dd(x.date), `${full(x.registered)} registered · ${full(x.attended)} live · ${full(x.left_early)} left early · ${full(x.replay)} replay${x.avg_watch != null ? ' · ' + x.avg_watch + ' min watched' : ''}`]),
         warn: ok && rm.live_error ? [rm.live_error === 'key_refused' ? 'WebinarJam refused the saved key: paste it again' : 'WebinarJam did not answer on the last read'] : [],
         why: ok ? `Read straight from WebinarJam${last ? ', last session ' + dd(last.date) : ''}. Open to switch the webinar and see every session` : rm.api_key_saved ? 'WebinarJam is connected: open this node and pick the webinar this funnel runs on' : 'Save the WebinarJam API key in the CRM to read attendance and watch minutes per session', detail: detailRoom }); }
-    add({ id: 'cv_book', stage: 4, span: true, logo: 'book', title: 'Strategy call booking', pill: pill((N.cv_book || {}).state === 'done' ? 'on' : 'off'), state: (N.cv_book || {}).state, kpis: [[a.booked, 'Calls booked'], [bk.rate, named('BR'), 'pct'], [term('LBR'), named('LBR'), 'pct']], hover: [['Benchmark', benchTxt(bk.bench)], ['Surveys done', full(a.survey)]], why: (N.cv_book || {}).why, node: 'cv_book' });
+    add({ id: 'cv_book', stage: 4, span: true, logo: 'book', title: 'Strategy call booking', pill: pill((N.cv_book || {}).state === 'done' ? 'on' : 'off'), state: (N.cv_book || {}).state, cw: cwRows(['live', 'booked', 'br']), kpis: [[CO.booked, 'Cold: calls booked'], [WA.booked, 'Warm: calls booked'], [term('LBR'), named('LBR'), 'pct']], hover: [['Benchmark', benchTxt(bk.bench)], ['Surveys done', full(a.survey)]], why: (N.cv_book || {}).why, node: 'cv_book' });
     nodeTile('cv_buy', 4, 'cart'); nodeTile('cv_test', 4, 'test');
 
     // ---- Stage 5 Revenue and deal pipeline
-    nodeTile('pl_web', 5, 'deal'); nodeTile('pl_sales', 5, 'deal'); nodeTile('pl_plans', 5, 'deal');
-    { const P = c.PAY, by = P.by, d$ = v => '$' + Math.round(v).toLocaleString('en-US');
-      add({ id: 'pl_pay', stage: 5, span: true, logo: 'money', title: 'Club checkouts', pill: pill(P.n ? 'on' : 'off', P.n ? `${P.n} payments` : 'No club payment yet'), state: 'done', cur: 'USD',
-        kpis: [[P.n, 'Club payments (6 months)'], [P.usd, 'Collected (US dollars)', 'money'], [offerAcv(), offerPick() === 'mix' ? 'Average offer' : 'Planned offer', 'money']],
-        hover: [...OFFERS.map(o => [o.name, d$(o.usd)]), ['Razorpay', by.razorpay ? `${by.razorpay.n} payments · ${d$(by.razorpay.usd)}` : 'none yet'], ['Infinity', by.infinity ? `${by.infinity.n} payments · ${d$(by.infinity.usd)}` : 'none yet']],
-        links: OFFERS.map(o => ({ url: o.url, note: `${o.name} checkout · ${d$(o.usd)}` })),
-        why: 'The three club offers and their checkout pages; payments come from the CRM ledger (Razorpay webhook, Infinity payment emails). Open to pick the offer the targets plan on', detail: detailOffers }); }
-    const revUsd = Math.max(T.revenue || 0, c.PAY.usd || 0);
-    add({ id: 'pl_rev', stage: 5, span: true, logo: 'money', title: 'Revenue', pill: pill(revUsd ? 'on' : 'off', revUsd ? 'Closing' : 'No revenue yet'), state: revUsd ? 'done' : 'todo', cur: 'USD',
-      kpis: [[revUsd, 'Revenue closed', 'money'], [Math.max(a.bought || 0, c.PAY.n || 0), 'Customers'], [offerAcv(), 'Deal value (ACV)', 'money']], hover: [], why: 'Open for the revenue method: how registrations, show-up, booking, close rate and deal value multiply into revenue', detail: openRevenue });
+    // One sales pipeline (Adi, 5 Dec 2026): every lead on the webinar, sales and plans boards in one kanban, each card with the
+    // path it took end to end (list, channel, landing page, how it registered, sessions, call, sales stage, payment).
+    { const P = c.PAY, revUsd = Math.max(T.revenue || 0, P.usd || 0), LD = leadsNow();
+      add({ id: 'pl_board', stage: 5, span: true, logo: 'deal', title: 'Sales pipeline: every lead, end to end', pill: pill(LD ? 'on' : 'partial', LD ? `${full(LD.n)} leads` : LEADS && LEADS.error ? 'Leads not built yet' : 'Loading leads'), state: 'done', cur: 'USD', kanban: true,
+        kpis: [[LD ? LD.n : null, 'Leads'], [LD ? LD.calls : null, 'Calls booked'], [LD ? LD.won : null, 'Won'], [revUsd, 'Revenue closed', 'money'], [P.n, 'Club payments'], [offerAcv(), offerPick() === 'mix' ? 'Average offer (ACV)' : 'Offer (ACV)', 'money']],
+        cw: LD ? [['Leads', LD.g.cold.n, LD.g.warm.n, LD.g.none.n], ['Calls booked', LD.g.cold.calls, LD.g.warm.calls, LD.g.none.calls], ['Won', LD.g.cold.won, LD.g.warm.won, LD.g.none.won]] : null,
+        hover: [...OFFERS.map(o => [`Club offers: ${o.name}`, '$' + o.usd.toLocaleString('en-US')]), ['Club offers: payments (6 months)', `${full(P.n)} · $${Math.round(P.usd).toLocaleString('en-US')}`]],
+        why: 'Every deal on the webinar, sales and plans boards, joined by email: one card per lead in the furthest stage it reached, with every source and step it went through. Open for the club offers, checkouts and payments', detail: detailOffers }); }
     seqBox(5, 'email', 'email', 'gmail', 'Sales follow-up emails', null, { senders: emailIds, domains: remDom, links: chLinks(LK, 'Email', stepRe[5]) });
     seqBox(5, 'wa', 'whatsapp', 'whatsapp', 'Sales follow-up WhatsApp', null, { senders: chIds('whatsapp', 'whatsapp') });
     seqBox(5, 'sms', 'sms', 'sms', 'Sales follow-up SMS', null, { senders: chIds('sms', 'sms') });
-    seqBox(5, 'call', 'call', 'phone', 'Sales calls', null, { senders: chIds('calls', 'phone') });
+    aiCalls(5, 'AI sales calls', 'AI calls inside the sales follow-ups');
     seqBox(5, 'li', 'linkedin', 'linkedin', 'Sales LinkedIn messages', null, { senders: liIds });
 
     // ---- Stage 6 52-week growth
     add({ id: 'gr_reinvite', stage: 6, col: 'cal', logo: 'calendar', title: 'Re-invites to the next session', pill: pill((N.gr_reinvite || {}).state === 'done' ? 'on' : 'off'), state: (N.gr_reinvite || {}).state, kpis: [[a.missed, 'Missed the session'], [a.replay, 'Watched the replay'], [(L.warm_cal || {}).reach || 0, 'Re-invites sent']], senders: calIds, sendersLabel: calSenders.sendersLabel, domains: cd, hover: [], why: (N.gr_reinvite || {}).why, node: 'gr_reinvite' });
-    seqBox(6, 'email', 'email', 'gmail', 'Post-session and nurture emails', null, { senders: emailIds, domains: remDom, node: 'gr_seq' });
-    seqBox(6, 'wa', 'whatsapp', 'whatsapp', 'Post-session WhatsApp', null, { senders: chIds('whatsapp', 'whatsapp') });
-    seqBox(6, 'sms', 'sms', 'sms', 'Post-session SMS', null, { senders: chIds('sms', 'sms') });
-    seqBox(6, 'call', 'call', 'phone', 'Check-in calls', null, { senders: chIds('calls', 'phone') });
+    seqBox(6, 'email', 'email', 'gmail', 'Nurture and re-invite emails', null, { senders: emailIds, domains: remDom, node: 'gr_seq' });
+    seqBox(6, 'wa', 'whatsapp', 'whatsapp', 'Nurture and re-invite WhatsApp', null, { senders: chIds('whatsapp', 'whatsapp') });
+    seqBox(6, 'sms', 'sms', 'sms', 'Nurture and re-invite SMS', null, { senders: chIds('sms', 'sms') });
+    aiCalls(6, 'AI re-invite calls', 'AI calls to people re-registered for the next session');
     const nb = N.gr_bee || {}, nl = CH.newsletter || { done: 0, total: 0 };
     add({ id: 'gr_bee', stage: 6, col: 'news', logo: 'news', title: nb.title || 'Newsletter (Beehiiv)', pill: pill(nb.state === 'done' ? 'on' : 'off'), state: nb.state, kpis: (nb.metrics || []).slice(0, 3).map(x => [x[0], x[1].replace(/^\w/, ch => ch.toUpperCase()), x[2]]), hover: (nb.metrics || []).map(x => [x[1], fmt(x[0], x[2])]), why: nb.why, node: 'gr_bee',
       senders: ids(nl).map(s => ({ ...s, net: 'news' })), sendersLabel: 'Sending domains', domains: (S.domains || []).filter(d => d.roles.includes('newsletter')) });
@@ -530,7 +571,7 @@
     for (const id of ['cv_live', 'cv_att']) setSrc(id, 'Attended live, by source', laneSrc('live'));
     setSrc('cv_replay', 'Watched the replay, by source', laneSrc('replay'));
     setSrc('cv_book', 'Calls booked, by source', laneSrc('booked'));
-    for (const id of ['cv_buy', 'pl_web', 'pl_sales', 'pl_plans', 'pl_pay', 'pl_rev']) setSrc(id, 'Deals won, by source', laneSrc('bought'));
+    for (const id of ['cv_buy', 'pl_board']) setSrc(id, 'Deals won, by source', laneSrc('bought'));
     // where each message channel's link clicks went: WebinarJam room, landing pages, calendar, plans
     const DEST = e => /^site:webinarjam/.test(e.key) ? 'WebinarJam room visits' : /^site:calendar/.test(e.key) ? 'Add to calendar' : /plan|upsell|calculator|dodopayments|checkout/i.test(e.key + e.label) ? 'Plans and checkout' : /replay/i.test(e.label) ? 'Replay page visits' : /thank|due diligence/i.test(e.label) ? 'Thank-you and due diligence pages' : 'Landing page visits';
     const CHL = { email: 'Email', whatsapp: 'WhatsApp', sms: 'SMS', linkedin: 'LinkedIn', call: 'AI call' };
@@ -551,28 +592,33 @@
   function buildEdges(tiles) {
     const has = id => tiles.some(t => t.id === id) || /^c:/.test(id);
     const e = []; const link = (a, b, flow, o) => { if (has(a) && has(b)) e.push({ a, b, flow: flow || 'n', ...(o || {}) }); };
+    // Wire width follows the people on it (designer review, 5 Dec 2026): registrations a channel brought, then the stage totals.
+    const c0 = CTX || {}, L0 = c0.L || {}, T0 = c0.T || {}, CO0 = (c0.CW || {}).cold || {}, WA0 = (c0.CW || {}).warm || {};
+    const laneReg = col => Object.values(L0).filter(l => ({ cal: /_cal$/, li: /^li_/, email: /email/, social: /content|social|li_profile/, ads: /ads|meta/, news: /news|bee/ })[col]?.test(l.id)).reduce((t, l) => t + ((l.agg || {}).reg || 0), 0);
+    const vol = { 'c:1:cal': laneReg('cal'), 'c:1:li': laneReg('li'), 'c:1:email': laneReg('email'), 'c:1:social': laneReg('social'), 'c:1:ads': laneReg('ads'), 'c:1:news': laneReg('news'),
+      rg_rsvp: T0.rsvp, rg_page: T0.page, rg_wj: T0.direct, rg_crm: T0.reg, seq: T0.due || T0.reg, cv_live: T0.live, cv_replay: T0.replay, cv_book: T0.booked, cv_buy: T0.bought, pl_board: T0.booked };
+    const link0 = link; const linkV = (a, b, flow, o) => link0(a, b, flow, { vol: vol[a] != null ? vol[a] : null, ...(o || {}) });
     const cellHas = (stage, col) => tiles.some(t => t.stage === stage && t.col === col && !t.nc);
-    link('tgt', 'pr_lists'); const src = has('pr_lists') ? 'pr_lists' : 'tgt';
-    for (const col of ['cal', 'li', 'email', 'ads', 'news']) if (cellHas(1, col)) link(src, `c:1:${col}`, COLS[COLI[col]].flow);
-    if (cellHas(1, 'cal')) { link('c:1:cal', 'h_' + COLD, 'cold'); link('c:1:cal', 'rg_rsvp', 'cold', { side: 1 }); }
+    linkV('tgt', 'pr_lists'); const src = has('pr_lists') ? 'pr_lists' : 'tgt';
+    for (const col of ['cal', 'li', 'email', 'ads', 'news']) if (cellHas(1, col)) linkV(src, `c:1:${col}`, COLS[COLI[col]].flow);
+    if (cellHas(1, 'cal')) { linkV('c:1:cal', 'h_' + COLD, 'cold'); linkV('c:1:cal', 'rg_rsvp', 'cold', { side: 1 }); }
     for (const col of ['li', 'email', 'social', 'ads', 'news']) {
       if (!cellHas(1, col)) continue;
       const hosts = new Set(tiles.filter(t => t.stage === 1 && t.col === col).flatMap(t => (t.links || []).map(l => hostOf(l.url))));
       const to = hosts.has('hello.jointantra.com') ? 'hello.jointantra.com' : 'webinar.jointantra.com';
-      link(`c:1:${col}`, 'h_' + to, 'warm');
-      if (hosts.has(COLD)) link(`c:1:${col}`, 'h_' + COLD, 'wrong');
+      linkV(`c:1:${col}`, 'h_' + to, 'warm');
+      if (hosts.has(COLD)) linkV(`c:1:${col}`, 'h_' + COLD, 'wrong');
     }
-    link('h_' + COLD, 'rg_page', 'cold'); link('h_webinar.jointantra.com', 'rg_page', 'warm'); link('h_hello.jointantra.com', 'rg_page', 'warm'); link('h_webinar.sellwithtantra.com', 'rg_page', 'wrong');
-    link('ln_untagged', 'rg_wj', 'warm');
-    for (const r of ['rg_rsvp', 'rg_page', 'rg_wj']) link(r, 'rg_crm', r === 'rg_rsvp' ? 'cold' : 'warm');
+    linkV('h_' + COLD, 'rg_page', 'cold'); linkV('h_webinar.jointantra.com', 'rg_page', 'warm'); linkV('h_hello.jointantra.com', 'rg_page', 'warm'); linkV('h_webinar.sellwithtantra.com', 'rg_page', 'wrong');
+    linkV('ln_untagged', 'rg_wj', 'warm');
+    for (const r of ['rg_rsvp', 'rg_page', 'rg_wj']) linkV(r, 'rg_crm', r === 'rg_rsvp' ? 'cold' : 'warm');
     // Registration fans out to each nurture channel; the channels reach the session together, so one wire leaves the stage.
-    for (const col of ['email', 'wa', 'sms', 'call']) if (cellHas(3, col)) link('rg_crm', `c:3:${col}`);
-    if (has('seq')) link('seq', 'cv_live'); else for (const col of ['email', 'wa', 'sms', 'call']) if (cellHas(3, col)) link(`c:3:${col}`, 'cv_live');
-    link('cv_att', 'cv_live'); link('cv_live', 'cv_replay'); link('cv_replay', 'cv_book'); link('cv_book', 'cv_buy');
-    link('cv_book', 'pl_sales'); link('cv_buy', 'pl_pay');
-    link('pl_web', 'pl_sales'); link('pl_sales', 'pl_plans'); link('pl_plans', 'pl_pay'); link('pl_pay', 'pl_rev');
-    for (const col of ['email', 'wa', 'sms', 'call', 'li']) if (cellHas(5, col)) link('pl_sales', `c:5:${col}`);
-    for (const col of ['cal', 'email', 'wa', 'sms', 'call', 'news']) if (cellHas(6, col)) link('pl_rev', `c:6:${col}`);
+    for (const col of ['email', 'wa', 'sms', 'call']) if (cellHas(3, col)) linkV('rg_crm', `c:3:${col}`);
+    if (has('seq')) linkV('seq', 'cv_live'); else for (const col of ['email', 'wa', 'sms', 'call']) if (cellHas(3, col)) linkV(`c:3:${col}`, 'cv_live');
+    linkV('cv_att', 'cv_live'); linkV('cv_live', 'cv_replay'); linkV('cv_replay', 'cv_book'); linkV('cv_book', 'cv_buy');
+    linkV('cv_book', 'pl_board'); linkV('cv_buy', 'pl_board');
+    for (const col of ['email', 'wa', 'sms', 'call', 'li']) if (cellHas(5, col)) linkV('pl_board', `c:5:${col}`);
+    for (const col of ['cal', 'email', 'wa', 'sms', 'call', 'news']) if (cellHas(6, col)) linkV('pl_board', `c:6:${col}`);
     return e;
   }
 
@@ -607,16 +653,77 @@
     return a;
   }
   const face = a => `<span class="aav${a.ghost ? ' gh' : ''}${a.tile ? ' tile' : ''}" title="${esc(a.src)}" style="${a.letter ? 'background:' + a.color : ''}">${a.photo ? `<img src="${a.photo}" alt="" loading="lazy">` : a.tile ? logo(a.tile, 'xs') : a.ghost ? GHOST : `<b>${esc(a.letter)}</b>`}${a.net ? logo(a.net, 'bd') : ''}</span>`;
-  function accountsHtml(x) {
+  const MAIN = 'https://usetantra.com', CRMU = 'https://crm.usetantra.com';
+  const ACCT_URL = { calendar: [MAIN + '/accounts', 'Outreach accounts in the Tantra main app'], linkedin: [MAIN + '/connectors/channels/linkedin', 'LinkedIn accounts in the Tantra main app'],
+    whatsapp: [MAIN + '/connectors/channels/whatsapp', 'WhatsApp accounts in the Tantra main app'], gmail: [CRMU + '/settings?tab=Mailboxes', 'Mailboxes in the Tantra CRM'],
+    sms: [CRMU + '/numbers', 'Phone numbers in the Tantra CRM'], phone: [CRMU + '/numbers', 'Phone numbers in the Tantra CRM'], news: [CRMU + '/settings?tab=Mailboxes', 'Sending domains in the Tantra CRM'],
+    social: [CRMU + '/content/channels', 'Connected channels in the Content engine'] };
+  const acctUrl = (a, x) => {
+    const raw = String(a.addr || a.name || '');
+    if (a.net === 'whatsapp' && /business/i.test(raw)) return ACCT_URL.sms;
+    if (a.net === 'gmail' && a.tile === 'domain') return [CRMU + '/settings?tab=Mailboxes', 'Sending domains in the Tantra CRM'];
+    if (ACCT_URL[a.net]) return ACCT_URL[a.net];
+    if (/^(x|threads|instagram|facebook|youtube|bluesky|tiktok)$/.test(a.net) || (a.net === 'linkedin' && x && x.col === 'social')) return ACCT_URL.social;
+    if (/@/.test(raw)) return ACCT_URL.calendar;
+    return null;
+  };
+  const domUrl = x => x.col === 'cal' || x.id === 'pr_lists' || /cal/.test(x.id) ? [MAIN + '/connectors/service-accounts', 'Google service accounts for this domain in the Tantra main app'] : [CRMU + '/settings?tab=Mailboxes', 'Sending domains in the Tantra CRM'];
+  const wrapA = (u, inner, cls) => u ? `<a class="acx ${cls || ''}" href="${esc(u[0])}" target="_blank" rel="noopener" title="${esc('Open ' + u[1])}">${inner}</a>` : inner;
+  // Branding of every sending account in the node: branded or not, from the account check in worker/src/branding.js (5 Dec 2026).
+  const NETN = { linkedin: 'LinkedIn', x: 'X', threads: 'Threads', instagram: 'Instagram', facebook: 'Facebook', news: 'Newsletter' };
+  function brandHtml(x, big) {
+    const B = (M && M.model || {}).branding; const keys = B && (B.nodes || {})[x.id]; if (!keys) return '';
+    const secs = keys.map(k => {
+      const [g, net] = k.split(':'), G = (B.groups || {})[g]; if (!G) return '';
+      const link = G.url ? ` <a class="acx br-l" href="${esc(G.url[0])}" target="_blank" rel="noopener" title="${esc('Open ' + G.url[1])}">Open</a>` : '';
+      if (G.lines) {
+        const q = G.total ? G.branded / G.total : 0;
+        return `<div class="brs"><div class="br-h"><b>${esc(G.title)}</b><span class="br-n ${q >= 1 ? 'ok' : q > 0 ? 'mid' : 'lo'}">${full(G.branded)} of ${full(G.total)} branded</span>${link}</div><small class="br-w">${esc(G.what)}</small>
+          ${big ? kv(G.lines.map(l => [l[0], `${full(l[1])} of ${full(l[2])}`])) : ''}${G.setup ? `<p class="br-s">${esc(G.setup)}</p>` : ''}</div>`;
+      }
+      const R = (G.rows || []).filter(r => !net || r.net === net); if (!R.length) return '';
+      const nb = R.filter(r => r.verdict === 'branded').length, used = R.filter(r => r.used).length;
+      const sum = g === 'content' && !net ? `${full(R.length)} connected · ${full(used)} used for the webinar · ${full(nb)} branded` : `${full(nb)} of ${full(R.length)} branded`;
+      const rw = r => `<li class="br-r ${r.verdict}"><i></i><span><b>${esc(r.name)}</b>${!net && r.net && g === 'content' ? `<em>${esc(NETN[r.net] || r.net)}</em>` : ''}${r.used ? '<em>Used for the webinar</em>' : ''}${big && r.note ? `<small>${esc(r.note)}</small>` : ''}</span>
+        ${big ? `<span class="br-c">${r.checks.map(c => `<s class="${c[1] ? 'ok' : 'no'}">${c[1] ? '✓' : '✕'} ${esc(c[0])}</s>`).join('')}</span>` : `<s class="br-v">${r.verdict === 'branded' ? 'Branded' : r.verdict === 'partly' ? 'Partly branded' : 'Not branded'}</s>`}</li>`;
+      return `<div class="brs"><div class="br-h"><b>${esc(G.title)}</b><span class="br-n ${nb === R.length ? 'ok' : nb ? 'mid' : 'lo'}">${sum}</span>${link}</div><small class="br-w">${esc(G.what)}</small><ul class="br-l2">${R.map(rw).join('')}</ul></div>`;
+    }).join('');
+    return secs ? `<div class="sec brd"><div class="mx-sub">Branding${big ? ` · checked ${esc(dshort(B.checked))}` : ''}</div>${secs}</div>` : '';
+  }
+  const DOMI = {};
+  function domOf(addr) {
+    const D = ((M && M.model || {}).senders || {}).domains || [];
+    if (DOMI._n !== D.length) { for (const k of Object.keys(DOMI)) delete DOMI[k]; for (const d of D) DOMI[d.domain] = d; DOMI._n = D.length; }
+    const m = /@([a-z0-9.-]+)$/i.exec(String(addr || '').trim()); if (!m) return null;
+    const h = m[1].toLowerCase(); return DOMI[h] || DOMI[h.split('.').slice(-2).join('.')] || null;
+  }
+  const blAt = () => { const b = ((M && M.model || {}).senders || {}).blocklists; return b && b.at ? dshort(b.at) : null; };
+  const authChips = d => d ? `<span class="dchk"><s class="${d.spf ? 'ok' : 'no'}">SPF</s><s class="${d.dkim ? 'ok' : 'no'}">DKIM</s><s class="${d.dmarc === 'quarantine' || d.dmarc === 'reject' ? 'ok' : d.dmarc ? 'mid' : 'no'}">DMARC${d.dmarc ? ' ' + esc(d.dmarc) : ''}</s><s class="${d.listed ? 'no' : d.bl ? 'ok' : 'mid'}">${d.listed ? 'Blocklisted' : d.bl ? 'Not listed' : 'Lists not read'}</s></span>` : '';
+  const authTip = d => d ? [`Domain ${d.domain}`, `SPF ${d.spf ? 'pass' : 'missing'} · DKIM ${d.dkim ? 'pass' : 'missing'} · DMARC ${d.dmarc || 'missing'}`,
+    d.listed ? 'Blocklisted: ' + d.listed : d.bl ? `Not on Spamhaus DBL or URIBL (checked ${dshort(d.bl.at)})` : 'Blocklists not read yet'].join('\n') : '';
+  function accountsHtml(x, big) {
     const list = x.senders;
     if (!list || !list.length) return list && list.none ? `<div class="sec"><div class="sec-h"><span>${esc(x.sendersLabel || 'Accounts')}</span><em class="no">None</em></div><p class="nt no">${esc(list.none)}</p></div>` : '';
-    const A = list.map(s => acct(s, s.net)).sort((p, q) => (q.state === 'done') - (p.state === 'done') || !!q.photo - !!p.photo), on = A.filter(a => a.state === 'done').length;
-    const tip = a => esc([a.name, a.addr, a.note, a.state === 'done' ? 'Ready' : 'Not ready'].filter(Boolean).join('\n'));
-    const row = a => `<li class="ac ${a.state === 'done' ? 'ok' : 'no'}" title="${tip(a)}">${face(a)}<span class="ac-t"><b>${esc(a.name)}</b>${a.addr || a.note ? `<small>${esc(a.addr || a.note)}</small>` : ''}</span><i class="ac-d" aria-label="${a.state === 'done' ? 'Ready' : 'Not ready'}"></i></li>`;
-    const dot = a => `<li class="acg ${a.state === 'done' ? 'ok' : 'no'}" title="${tip(a)}" aria-label="${tip(a)}">${face(a)}</li>`;
-    const many = A.length > 24;
-    return `<div class="sec"><div class="sec-h"><span>${esc(x.sendersLabel || 'Connected accounts')}</span><em class="${on === A.length ? 'ok' : 'no'}">${on} of ${A.length} ready</em></div>
-      ${many ? `<ul class="acgrid">${A.map(dot).join('')}</ul><small class="mu acg-n">Every account: green ring ready, red not ready. Point at one for its name and address.</small>` : `<ul class="acl">${A.map(row).join('')}</ul>`}</div>`;
+    const A = list.map(s => { const a = acct(s, s.net); a.url = acctUrl(a, x); a.dm = domOf(a.addr); a.bl = !!(a.dm && a.dm.listed); a.au = !!(a.dm && !(a.dm.spf && a.dm.dkim && a.dm.dmarc)); return a; })
+      .sort((p, q) => (q.state === 'done') - (p.state === 'done') || !!q.photo - !!p.photo);
+    const hasDm = A.some(a => a.dm), use = A.filter(a => a.state === 'done' && !a.bl), blk = A.filter(a => a.bl), off = A.filter(a => a.state !== 'done' && !a.bl);
+    const cls = a => a.bl ? 'no bl' : a.state !== 'done' ? 'no' : a.au ? 'ok au' : 'ok';
+    const tip = a => esc([a.name, a.addr, a.note, a.bl ? 'Blocklisted domain: left out' : a.state === 'done' ? 'Ready' : 'Not ready', authTip(a.dm)].filter(Boolean).join('\n'));
+    const row = a => `<li class="ac ${cls(a)}" title="${tip(a)}">${wrapA(a.url, `${face(a)}<span class="ac-t"><b>${esc(a.name)}</b>${a.addr || a.note ? `<small>${esc(a.addr || a.note)}</small>` : ''}${authChips(a.dm)}</span><i class="ac-d" aria-label="${a.bl ? 'Blocklisted' : a.state === 'done' ? 'Ready' : 'Not ready'}"></i>`, 'acr')}</li>`;
+    const dot = a => `<li class="acg ${cls(a)}" title="${tip(a)}" aria-label="${tip(a)}">${wrapA(a.url, face(a) + (a.bl ? '<i class="acg-x">✕</i>' : ''))}</li>`;
+    const grid = (L, cap) => !L.length ? '' : `${cap ? `<div class="acg-h ${cap[1]}">${esc(cap[0])}</div>` : ''}${big ? `<ul class="acl acl-s">${L.map(row).join('')}</ul>` : L.length > 24 ? `<ul class="acgrid">${L.map(dot).join('')}</ul>` : `<ul class="acl">${L.map(row).join('')}</ul>`}`;
+    // Photo legend (designer review, 5 Dec 2026): a photo is a branded account, a coloured letter has no Google profile photo yet.
+    const nPh = A.filter(a => a.photo).length, nLt = A.filter(a => a.letter).length;
+    const leg = A.length > 6 ? `<div class="acleg"><span><i class="lg-ph"></i>Photo: branded ${full(nPh)}</span><span><i class="lg-lt">A</i>Letter: no profile photo ${full(nLt)}</span>${nLt ? `<span class="lg-fix">Fix: add the Google profile photo to ${full(nLt)} account${nLt > 1 ? 's' : ''}</span>` : ''}</div>` : '';
+    if (!hasDm) {
+      const on = A.filter(a => a.state === 'done').length;
+      return `<div class="sec"><div class="sec-h"><span>${esc(x.sendersLabel || 'Connected accounts')}</span><em class="${on === A.length ? 'ok' : 'no'}">${on} of ${A.length} ready</em></div>
+        ${leg}${grid(A)}${A.length > 24 && !big ? '<small class="mu acg-n">Every account: green ring ready, red not ready. Point at one for its name and address.</small>' : ''}</div>`;
+    }
+    const at = blAt();
+    return `<div class="sec"><div class="sec-h"><span>${esc(x.sendersLabel || 'Connected accounts')}</span><em class="${use.length === A.length ? 'ok' : 'no'}">${use.length} of ${A.length} usable</em></div>
+      ${leg}${grid(use, blk.length || off.length ? [`Usable: ${use.length}`, 'ok'] : null)}${grid(blk, [`Blocklisted domain, left out: ${blk.length}`, 'no'])}${grid(off, [`Not connected: ${off.length}`, 'no'])}
+      <small class="mu acg-n">${big ? 'Each account shows its domain' : 'Point at an account for its domain'}: SPF, DKIM, DMARC and Spamhaus DBL plus URIBL${at ? ', blocklists read ' + esc(at) : ''}. Green ring usable, amber ring an auth gap, red ring with a cross blocklisted.</small></div>`;
   }
   function domainsHtml(x) {
     const D = x.domains; if (!D) return '';
@@ -624,7 +731,7 @@
     const g = {}; for (const d of D) { const o = d.domain.split('.').slice(-2).join('.'); (g[o] = g[o] || []).push(d); }
     const G = Object.entries(g).sort((a, b) => b[1].length - a[1].length);
     const row = ([o, ds]) => { const bad = ds.filter(d => d.state !== 'done'), listed = ds.some(d => d.listed), mb = ds.reduce((s, d) => s + (d.mailboxes || 0), 0), sub = ds.filter(d => d.domain !== o).length;
-      return `<li class="${listed || !ds.some(d => d.exists !== false) ? 'no' : bad.length ? 'st' : 'ok'}" title="${esc(ds.map(d => d.domain + ': ' + (d.problems.join('; ') || 'SPF, DKIM and DMARC pass')).join('\n'))}"><b>${esc(o)}</b><small>${sub ? sub + ' subdomains · ' : ''}${mb} mailbox${mb === 1 ? '' : 'es'} · ${listed ? 'blocklisted, never send' : ds.some(d => d.exists === false) ? 'not registered yet' : bad.length ? bad.length + ' with issues' : 'SPF, DKIM, DMARC pass'}</small></li>`; };
+      return `<li class="${listed || !ds.some(d => d.exists !== false) ? 'no' : bad.length ? 'st' : 'ok'}" title="${esc(ds.map(d => d.domain + ': ' + (d.problems.join('; ') || 'SPF, DKIM and DMARC pass')).join('\n'))}"><a class="acx dmx" href="${esc(domUrl(x)[0])}" target="_blank" rel="noopener" title="${esc('Open ' + domUrl(x)[1])}"><b>${esc(o)}</b><small>${sub ? sub + ' subdomains · ' : ''}${mb} mailbox${mb === 1 ? '' : 'es'} · ${listed ? 'blocklisted on ' + esc([...new Set(ds.flatMap(d => (d.bl && d.bl.hits || []).map(h => h.list)))].join(' and ') || 'a blocklist') + ', never send' : ds.some(d => d.exists === false) ? 'not registered yet' : bad.length ? bad.length + ' with issues' : 'SPF, DKIM, DMARC pass'}</small></a></li>`; };
     const ws = G.filter(([, ds]) => ds.some(d => d.dkim_selector === 'google'));
     const known = ws.filter(([o]) => WS_ADMIN[o]), unknown = ws.filter(([o]) => !WS_ADMIN[o]);
     const wsh = ws.length ? `<div class="wsb">${logo('google', 'xs')}<span><b>Google Workspace on ${ws.length} root domain${ws.length > 1 ? 's' : ''}</b><small>Read from DNS: Google mail servers and the google DKIM key</small></span></div>
@@ -644,21 +751,21 @@
     for (const v of (x.versions || []).filter(Boolean)) for (const r of v.rows) if (r.pv) {
       const m = String(r.name || '').match(/^(.*? · step \d+)(?::|$)/), st = m && SX[m[1]];
       const pv = st && /^(whatsapp|sms|call)$/.test(r.pv.kind) ? { ...r.pv, text: r.pv.text || st.text || '', image: st.image || null, sms: st.sms || null, template: st.template || null } : r.pv;
-      out.push({ pv, sender: S[pv.kind], name: r.name, sub: r.sub, best: r.best, seq: r.seq || '', n: r.n || 0, kp: v.cols.map((c, i) => [c[0], vfmt(r.vals[i], c[1])]).slice(0, 3) });
+      out.push({ pv, sender: S[pv.kind], name: r.name, sub: r.sub, best: r.best, seq: r.seq || '', n: r.n || 0, kp: v.cols.map((c, i) => [c[0], vfmt(r.vals[i], c[1])]) });
     }
     if (out.some(r => r.n)) out.sort((a, b) => a.seq.localeCompare(b.seq) || a.n - b.n);
     return out;
   }
   function tplInline(x) {
     const R = tplRows(x);
-    if (!R.length) return x.tplNote ? `<div class="sec"><div class="sec-h"><span>Templates</span><em class="no">Not readable</em></div><p class="nt no">${esc(x.tplNote)}</p></div>` : '';
+    if (!R.length) return x.tplNote ? `<div class="sec"><div class="sec-h"><span>Templates</span><em class="no">Setup left</em></div><p class="nt no">${esc(x.tplNote)}</p></div>` : '';
     const i = Math.min(TPLI[x.id] || 0, R.length - 1), r = R[i];
     const dots = R.length > 1 ? R.slice(0, 14).map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('') : '';
     return `<div class="sec tpi"><div class="sec-h"><span>${esc(KINDN[r.pv.kind] || 'Template')} as people see it</span><em>${i + 1} of ${R.length}</em></div>
       <div class="tpi-row">${R.length > 1 ? `<button type="button" class="tpn" data-for="${esc(x.id)}" data-d="-1" aria-label="Previous">‹</button>` : ''}<div class="tpi-ph">${phone(r.pv, r.sender)}</div>${R.length > 1 ? `<button type="button" class="tpn" data-for="${esc(x.id)}" data-d="1" aria-label="Next">›</button>` : ''}</div>
       ${R.length > 1 ? `<div class="tpi-dots"><span class="dots">${dots}</span></div>` : ''}
       <div class="tpi-c">${r.best && !r.n ? '<span class="wb">Best</span>' : ''}<b>${esc(r.name)}</b></div>${r.kp.length ? boxes(r.kp) : ''}
-      ${R.length > 1 ? `<button type="button" class="tpl" data-tpl="${esc(x.id)}">See all ${R.length} side by side</button>` : ''}${x.tplNote ? `<p class="nt no">${esc(x.tplNote)}</p>` : ''}</div>`;
+      ${(x.versions || []).filter(v => v && v.rows.length > 1 && v.cols.length > 5).slice(0, 1).map(v => `<div class="vrank"><div class="mx-sub">${esc(v.what)} ranked, sent to revenue</div>${versionsHtml(v, 5, true)}</div>`).join('')}${R.length > 1 ? `<button type="button" class="tpl" data-tpl="${esc(x.id)}">See all ${R.length} side by side</button>` : ''}${x.tplNote ? `<p class="nt no">${esc(x.tplNote)}</p>` : ''}</div>`;
   }
 
   // ---------------------------------------------------------------- targets: the revenue equation run backwards from the monthly goal
@@ -667,14 +774,14 @@
   const TMODE = {};
   const goalOf = () => { try { const v = +localStorage.getItem('cp-goal'); return v > 0 ? v : 100000; } catch (e) { return 100000; } };
   const usd = v => '$' + Math.round(v).toLocaleString('en-US');
-  const pc2 = v => v == null ? '·' : (v * 100 < 1 ? (v * 100).toFixed(2) : (v * 100).toFixed(1)) + '%';
+  const pc2 = v => v == null ? '0%' : (v * 100 < 1 ? (v * 100).toFixed(2) : (v * 100).toFixed(1)) + '%';
   function plan(c) {
     const re = (c.m.kpi || {}).revenue_equation || {}, st = Object.fromEntries((re.steps || []).map(s => [s.short, s]));
     // a rate the panel measures itself (booking rate 7 of 91) beats the CRM's benchmark fallback
     const meas = { BR: (c.E.booked || {}).rate || null, SUR: (c.E.live || {}).rate || null };
     const proj = k => st[k] && st[k].projected && !meas[k];
     const used = (k, d) => { const s = st[k]; if (meas[k]) return meas[k]; const v = s ? (s.used != null ? s.used : s.live) : null; return v || d; };
-    const src = k => proj(k) ? 'benchmark, not measured yet' : 'measured';
+    const src = k => proj(k) ? 'benchmark until our own number is in' : 'measured';
     const tg = (c.m.kpi || {}).target || {};
     const SUR = used('SUR', 0.18), BR = used('BR', 0.058), CR = used('CR', 0.197), ACV = offerAcv(), G = tg.monthly || goalOf(), WPM = tg.sessions_per_month || 4;
     const D = Math.max(1, Math.ceil(G / ACV * 0.995)), B = Math.ceil(D / CR), A = Math.ceil(B / BR), R = Math.ceil(A / SUR);
@@ -697,18 +804,17 @@
     { const x = by('ln_warm_cal'); if (x) set(x, [[pool, 'Re-invites to send a month', null, `Everyone who registered and missed: R ${full(R)} − A ${full(A)}`, lane('warm_cal').reach], [recycled, 'Registrations back a month', null, `${full(pool)} × ${pc2(wr0)} re-invite to registration (measured)`, reg('warm_cal')], [Math.ceil(pool / WPM), 'Re-invites per webinar', null, `${full(pool)} ÷ ${WPM}`]]); }
     for (const id of ['cold_cal', 'missed_cal', 'li_out', 'li_profile']) {
       const x = by('ln_' + id); if (!x) continue; const r0 = reg(id), share = r0 / tagged, need = Math.round(Rn * share), reach = lane(id).reach, rate = reach ? r0 / reach : null;
-      if (!r0) { set(x, [[0, 'Registrations planned from here', null, 'No registrations measured from this channel yet', r0], saves(100)].filter(Boolean)); continue; }
+      if (!r0) { set(x, reach ? [[reach, `${cap(UNIT[id] || 'invite')}s sent`, null, 'No registrations from this channel yet, so the plan gives it no share', reach]] : []); continue; }
       const rows = [[need, 'Registrations a month', null, `New registrations ${full(Rn)} × ${pct(share)} share (measured)`, r0]];
       if (rate) { const n = Math.ceil(need / rate); if (id === 'cold_cal') coldNeed = n;
         rows.push([n, `${cap(UNIT[id])}s to send a month`, null, `${full(need)} ÷ ${pc2(rate)} registered per ${UNIT[id]} (measured)`, reach], [Math.ceil(n / WPM), `${cap(UNIT[id])}s per webinar`, null, `${full(n)} ÷ ${WPM} webinars a month`]);
         if (/cal$/.test(id)) rows.push([Math.ceil(n / 30 / 200), 'Sending accounts at 200 a day', null, `${full(n)} ÷ 30 days ÷ 200 invites a day`, (c.CH.calendar || {}).done]); }
       set(x, rows);
     }
-    set('ln_untagged', [[0, 'Registrations planned', null, 'Untagged sign-ups count toward R but cannot be planned: put a tracked link on every channel', reg('untagged')]]);
-    for (const x of tiles.filter(t => t.stage === 1 && (t.nc || /^net_|^ln_(content|cold_email|paid_ads|newsletter)$/.test(t.id)) && !t.tgt)) set(x, [[0, 'Registrations planned from here', null, 'No registrations measured from this channel yet', 0], saves(100), saves(1000)].filter(Boolean));
+    set('ln_untagged', [[R, 'Registrations a month (R), every source', null, 'Untagged sign-ups count toward R but no channel can be planned from them: put a tracked link on every channel', T.reg]]);
     set('tgt', [[coldNeed, 'New people to invite a month', null, 'The cold invites the plan needs; each person is invited once', T.invites]]);
     { const PL = c.P.lists || [], fresh = PL.filter(l => l.channel === 'calendar' && l.temp === 'cold' && !(l.used_by || []).length).reduce((s, l) => s + (l.count || 0), 0);
-      set('pr_lists', [[coldNeed, 'Fresh people needed on cold lists a month', null, `The cold invites the plan needs; on cold calendar lists not invited yet: ${full(fresh)}`, fresh], [coldNeed, 'People invited from the lists a month', null, 'Each person is invited once', T.invites]]); }
+      set('pr_lists', [[coldNeed, 'Persona fit prospects needed a month', null, 'The cold invites the plan needs a month, against the prospects on the master list that fit a persona', ((c.P.master || {}).any_persona) || 0], [coldNeed, 'Prospects invited a month', null, 'Each person is invited once', T.invites]]); }
     // Stage 2
     const sh = k => (T.reg ? (T[k] || 0) / T.reg : 0);
     const rsvpN = Math.round(R * sh('rsvp')), pageN = Math.round(R * sh('page')), dirN = Math.round(R * sh('direct'));
@@ -719,41 +825,37 @@
     set('rg_crm', [[R, 'Registrations a month (R)', null, `A ${full(A)} ÷ SUR ${pct(SUR)}`, T.reg], [Math.ceil(R / WPM), 'Registrations per webinar', null, `${full(R)} ÷ ${WPM} webinars a month`]]);
     const H = (TR.hosts || []).filter(h => !/sellwithtantra/.test(h.host)), hv = H.reduce((s, h) => s + ((h.ev || {}).landing_page_viewed || 0), 0);
     for (const h of H) { const x = by('h_' + h.host); if (!x) continue; const v = (h.ev || {}).landing_page_viewed || 0, s = hv ? v / hv : 0;
-      set(x, visitsN ? [[Math.ceil(visitsN * s), 'Landing visits a month', null, `${full(visitsN)} visits × ${pct(s)} that land on this host (measured)`, v], [Math.round(pageN * s), 'Page sign-ups a month', null, `${full(pageN)} × ${pct(s)}`, (c.RH[h.host] || {}).n || 0]] : [[0, 'Visits', null, 'No page visits measured yet']]); }
-    set('h_webinar.sellwithtantra.com', [[0, 'Visits planned', null, 'Blocklisted host: the plan sends nothing here']]);
+      set(x, visitsN ? [[Math.ceil(visitsN * s), 'Landing visits a month', null, `${full(visitsN)} visits × ${pct(s)} that land on this host (measured)`, v], [Math.round(pageN * s), 'Page sign-ups a month', null, `${full(pageN)} × ${pct(s)}`, (c.RH[h.host] || {}).n || 0]] : []); }
+
     // Stage 3, 5, 6: channel boxes from the sequences
     const per = x => { const v = (x.versions || [])[0]; return v ? v.rows.reduce((s, r) => s + (r.vals[0] || 0), 0) : 0; };
     const steps = x => { const v = (x.versions || [])[0]; return v ? v.rows.length : 0; };
     for (const x of tiles.filter(t => /^sq3_/.test(t.id))) { const sent = per(x), k = T.reg ? sent / T.reg : 0;
-      set(x, [[R, 'Registrants to nurture a month', null, 'Every registrant gets this channel'], k ? [Math.ceil(R * k), 'Messages to send a month', null, `${full(R)} × ${k.toFixed(2)} sent per registrant (measured)`, sent] : [R * Math.max(1, steps(x)), 'Messages to send a month', null, `${full(R)} × ${Math.max(1, steps(x))} steps`], [A, 'Show-ups the nurture must produce', null, `R × SUR ${pct(SUR)} (${p.src('SUR')})`, T.live]]); }
-    set('nu_wjm', [[R, 'Room confirmation emails a month', null, 'One per registrant', null], [A, 'Show-ups needed', null, `R × SUR ${pct(SUR)}`, T.live]]);
+      set(x, [[R, 'Registrants to nurture a month', null, 'Every registrant gets this channel', T.reg], k ? [Math.ceil(R * k), 'Messages to send a month', null, `${full(R)} × ${k.toFixed(2)} sent per registrant (measured)`, sent] : [R * Math.max(1, steps(x)), 'Messages to send a month', null, `${full(R)} × ${Math.max(1, steps(x))} steps`], [A, 'Show-ups the nurture must produce', null, `R × SUR ${pct(SUR)} (${p.src('SUR')})`, T.live]]); }
+    set('nu_wjm', [[R, 'Room confirmation emails a month', null, 'One per registrant in the room', T.reg], [A, 'Show-ups needed', null, `R × SUR ${pct(SUR)}`, T.live]]);
     set('seq', [[A, 'Show-ups needed a month', null, `R ${full(R)} × SUR ${pct(SUR)}`, T.live], [B, 'Calls the follow-ups must book', null, `A × BR ${pct(BR)}`, T.booked]]);
-    for (const x of tiles.filter(t => /^sq5_/.test(t.id))) set(x, [[B, 'People in sales follow-up a month', null, 'Everyone who books a call'], [B * Math.max(1, steps(x)), 'Messages to send a month', null, `${full(B)} × ${Math.max(1, steps(x))} steps`], [D, 'Deals the follow-ups must close', null, `B × CR ${pct(CR)} (${p.src('CR')})`, T.bought]]);
-    for (const x of tiles.filter(t => /^sq6_/.test(t.id))) set(x, [[R - D, 'New people into long-term nurture a month', null, `R ${full(R)} − ${D} customers`], [(R - D) * Math.max(1, steps(x)), 'Messages over their 52 weeks', null, `${full(R - D)} × ${Math.max(1, steps(x))} steps`]]);
+    for (const x of tiles.filter(t => /^sq5_/.test(t.id))) set(x, [[B, 'People in sales follow-up a month', null, 'Everyone who books a call', T.booked], [B * Math.max(1, steps(x)), 'Messages to send a month', null, `${full(B)} × ${Math.max(1, steps(x))} steps`, per(x)], [D, 'Deals the follow-ups must close', null, `B × CR ${pct(CR)} (${p.src('CR')})`, T.bought]]);
+    for (const x of tiles.filter(t => /^sq6_/.test(t.id))) set(x, [[R - D, 'New people into long-term nurture a month', null, `R ${full(R)} − ${D} customers`, Math.max(0, (T.reg || 0) - (T.bought || 0))], [(R - D) * Math.max(1, steps(x)), 'Messages over their 52 weeks', null, `${full(R - D)} × ${Math.max(1, steps(x))} steps`, per(x)]]);
     // Stage 4 and 5
     const repR = T.missed ? T.replay / T.missed : 0;
     set('cv_live', [[A, 'Attend live a month (A)', null, `R ${full(R)} × SUR ${pct(SUR)} (${p.src('SUR')})`, T.live], [Math.ceil(A / WPM), 'Attendees per webinar', null, `${full(A)} ÷ ${WPM}`]]);
     set('cv_replay', [[Math.round((R - A) * repR), 'Replay watchers a month', null, `${full(R - A)} who miss × ${pct(repR)} who watch the replay (measured)`, T.replay]]);
-    set('cv_att', [[A, 'Attendance records to sync a month', null, 'Every attendee, so booking follow-ups fire']]);
+    set('cv_att', [[A, 'Attendance records to sync a month', null, 'Every attendee, so booking follow-ups fire', T.live]]);
     set('cv_book', [[B, 'Calls booked a month (B)', null, `A ${full(A)} × BR ${pct(BR)} (${p.src('BR')})`, T.booked], [Math.ceil(B / WPM), 'Calls per webinar', null, `${full(B)} ÷ ${WPM}`]]);
     set('cv_buy', [[D, 'Purchases a month', null, `B ${full(B)} × CR ${pct(CR)}`, T.bought]]);
-    set('cv_test', [[WPM, 'End-to-end test runs a month', null, 'One before every webinar']]);
-    set('pl_web', [[R, 'Deals on the webinar board a month', null, 'One per registrant', T.reg]]);
-    set('pl_sales', [[B, 'Strategy calls a month', null, `A × BR ${pct(BR)}`, T.booked], [D, 'Deals won a month', null, `B ${full(B)} × CR ${pct(CR)} (${p.src('CR')})`, T.bought]]);
-    set('pl_plans', [[B, 'Revenue plans to send a month', null, 'One after every strategy call']]);
-    set('pl_pay', [[D, 'Payments a month', null, `${D} deals`, T.bought], [D * ACV, 'Collected a month', 'money', `${D} × ACV ${usd(ACV)}`, (c.PAY || {}).usd || 0]]);
-    set('pl_rev', [[G, 'Revenue goal a month', 'money', `D ${D} deals × ACV ${usd(ACV)} = ${usd(D * ACV)}`, T.revenue], [D, 'Deals a month (D)', null, `B ${full(B)} × CR ${pct(CR)}`, T.bought], [ACV, 'Average contract value (ACV)', 'money', offerPick() === 'mix' ? 'Average of the three club offers: $5,999, $17,999 and $25,999' : `The ${offerName()} price`]]);
+    set('cv_test', [[WPM, 'End-to-end test runs a month', null, 'One before every webinar', (c.m.nodes || []).filter(n => n.id === 'cv_test' && n.state === 'done').length]]);
+    set('pl_board', [[G, 'Revenue goal a month', 'money', `D ${D} deals × ACV ${usd(ACV)} = ${usd(D * ACV)}`, T.revenue], [D, 'Deals a month (D)', null, `B ${full(B)} × CR ${pct(CR)}`, T.bought], [ACV, 'Average contract value (ACV)', 'money', offerPick() === 'mix' ? 'Average of the three club offers: $5,999, $17,999 and $25,999' : `The ${offerName()} price`, T.bought ? (T.revenue || 0) / T.bought : 0], [B, 'Strategy calls a month', null, `A × BR ${pct(BR)}`, T.booked], [D, 'Payments a month', null, `${D} deals`, T.bought], [D * ACV, 'Collected a month', 'money', `${D} × ACV ${usd(ACV)}`, (c.PAY || {}).usd || 0], [B, 'Revenue plans to send a month', null, 'One after every strategy call', (leadsNow() || {}).plans || 0]]);
     // Stage 6
     const wr = lane('warm_cal').reach ? reg('warm_cal') / lane('warm_cal').reach : null;
     set('gr_reinvite', [[R - A, 'Missed people to re-invite a month', null, `R ${full(R)} − A ${full(A)}`, T.missed], wr ? [Math.round((R - A) * wr), 'Registrations back from re-invites', null, `${full(R - A)} × ${pct(wr)} re-invite to registration (measured)`, reg('warm_cal')] : null].filter(Boolean));
-    set('gr_bee', [[R - D, 'Subscribers to add a month', null, `R ${full(R)} − ${D} customers`]]);
-    set('gr_post', [[D, 'New customers into post-sale growth a month', null, `${D} deals`]]);
+    set('gr_bee', [[R - D, 'Subscribers to add a month', null, `R ${full(R)} − ${D} customers`, 0]]);
+    set('gr_post', [[D, 'New customers into post-sale growth a month', null, `${D} deals`, T.bought]]);
     return p;
   }
-  const tv = (v, k) => v == null ? '·' : k === 'money' ? usd(v) : full(v);
+  const tv = (v, k) => v == null ? (k === 'money' ? '$0' : '0') : k === 'money' ? usd(v) : full(v);
   function targetHtml(x) {
-    const t = x.tgt; if (!t || !t.rows.length) return `<p class="nt">No target for this box: it is not a step the revenue math counts.</p>`;
-    return `<div class="tgs">${t.rows.map(r => `<div class="tg"><span class="tg-v"><b>${esc(tv(r[0], r[2]))}</b>${r[4] != null ? `<i>${ONE() ? 'This webinar' : `Last ${CTX ? CTX.N4 : 4} webinars`} ${esc(tv(r[4], r[2]))}</i>` : ''}</span><span class="tg-l">${esc(r[1])}</span>${r[3] ? `<small>${esc(r[3])}</small>` : ''}</div>`).join('')}</div>${t.note ? `<p class="nt">${esc(t.note)}</p>` : ''}`;
+    const t = x.tgt; if (!t || !t.rows.filter(r => r && r[0] > 0).length) return '';
+    return `<div class="tgs">${t.rows.filter(r => r && r[0] > 0).map(r => `<div class="tg"><span class="tg-v"><b>${esc(tv(r[0], r[2]))}</b>${r[4] != null ? `<i>${ONE() ? 'This webinar' : `Last ${CTX ? CTX.N4 : 4} webinars`} ${esc(tv(r[4], r[2]))}</i>` : ''}</span><span class="tg-l">${esc(r[1])}</span>${r[3] ? `<small>${esc(r[3])}</small>` : ''}</div>`).join('')}</div>${t.note ? `<p class="nt">${esc(t.note)}</p>` : ''}`;
   }
   // Metrics vs target: the node's KPIs, then each target with the measured number against it (Adi, 5 Dec 2026: one view, first in every node).
   // Traffic nodes: what the people from this channel did further down the funnel (Adi, 5 Dec 2026).
@@ -765,9 +867,9 @@
   }
   function chanHtml(x) {
     if (x.stage !== 1 || x.id === 'tgt' || x.id === 'pr_lists') return '';
-    const a = chanOf(x), nt = 'Not tracked';
-    const b = (l, v, kind) => `<div class="${a ? '' : 'nc'}"><b>${esc(a ? fmt(v, kind, 'USD') : nt)}</b><span>${esc(l)}</span></div>`;
-    return `<div class="mx-sub">From this channel${a ? '' : ': sign-ups are not tagged to this network yet'}</div>
+    const a = chanOf(x) || {};
+    const b = (l, v, kind) => `<div><b>${esc(fmt(v || 0, kind, 'USD'))}</b><span>${esc(l)}</span></div>`;
+    return `<div class="mx-sub">From this channel</div>
       <div class="tk ch">${b('Registered', a && a.reg)}${b('Attended live', a && a.live)}${b('Show-up rate', a && rate(a.live || 0, a.due || 0), 'pct')}${b('Calls booked', a && a.booked)}${b('Deals won', a && a.bought)}${b('Revenue (won × offer)', a && (a.bought || 0) * offerAcv(), 'money')}${b('By calendar RSVP', a && a.rsvp)}${b('By landing page form', a && a.page)}${b('Straight into WebinarJam', a && a.direct)}${b('Watched the replay', a && a.replay)}${b('Missed it', a && a.missed)}${b('Surveys done', a && a.survey)}</div>`;
   }
   const shareOf = (n, tot) => tot ? Math.round(n / tot * 100) + '%' : '';
@@ -776,7 +878,7 @@
     return `<div class="mx-sub">${esc(sr.title)}</div>${sr.rows.length ? `<div class="kbs src">${sr.rows.map((r, i) => `<div class="kb${i === 0 ? ' top' : ''}"><span>${esc(r[0])}</span><b>${full(r[1])}</b><em>${shareOf(r[1], tot)}</em><i class="kb-bar" style="--w:${tot ? Math.round(r[1] / tot * 100) : 0}%"></i></div>`).join('')}</div>` : `<p class="nt">Nothing from any source yet.</p>`}`;
   }
   const KPI_HEAD = { 1: 'Channel KPIs', 2: 'Page and registration KPIs', 3: 'Reminder KPIs', 4: 'Session KPIs', 5: 'Sales KPIs', 6: 'Nurture KPIs' };
-  const sizeSpan = a => { const n = (a || []).flatMap(x => String(x).replace(/,/g, '').match(/\d+/g) || []).map(Number); return n.length ? `${full(Math.min(...n))} to ${full(Math.max(...n))}${(a || []).some(x => /\+\s*$/.test(String(x))) ? '+' : ''} staff` : '·'; };
+  const sizeSpan = a => { const n = (a || []).flatMap(x => String(x).replace(/,/g, '').match(/\d+/g) || []).map(Number); return n.length ? `${full(Math.min(...n))} to ${full(Math.max(...n))}${(a || []).some(x => /\+\s*$/.test(String(x))) ? '+' : ''} staff` : 'Any size'; };
   // Who we target: each persona with its audience size and what defines it (Adi, 5 Dec 2026).
   function personasHtml(P) {
     const aud = a => !a ? ['Not counted yet', 'Apollo count of matching companies'] : a.companies != null ? [full(a.companies), `companies (Apollo), counted ${dshort(a.at)}`] : [a.state === 'waiting' ? 'Counting' : 'Not available', a.state === 'waiting' ? 'when the Apollo credits renew' : 'Apollo could not count it'];
@@ -787,16 +889,28 @@
       <div class="kb"><span>Job titles</span><b>${full(i.titles.length)}</b><em>${esc(i.titles.slice(0, 3).join(', '))}</em></div>
       <div class="kb"><span>Seniority levels</span><b>${full(i.seniority.length)}</b><em>${esc(i.seniority.slice(0, 4).map(v => String(v).replace(/_/g, ' ')).join(', '))}</em></div>
       <div class="kb"><span>Industries</span><b>${full(i.industries.length)}</b></div>
-      <div class="kb"><span>Fit score to qualify</span><b>${i.min_score == null ? 'Not set' : esc(i.min_score) + '+'}</b><em>out of 100</em></div>
-      <div class="kb nc"><span>Registered, attended, calls</span><b>Not measured</b><em>registrants carry no job title yet</em></div></div></div>`; }).join('')}</div>`;
+      <div class="kb"><span>Fit score to qualify</span><b>${i.min_score == null ? 'Not set' : esc(i.min_score) + '+'}</b><em>out of 100</em></div></div></div>`; }).join('')}</div>`;
+  }
+  // The master list split by persona: matched prospects, how many have a confirmed country and how many said yes before.
+  function masterHtml(ML, big) {
+    const max = Math.max(1, ...ML.personas.map(p => p.match));
+    const rows = [...ML.personas].sort((a, b) => b.match - a.match).map(p => `<div class="pm"><div class="pm-h"><b>${esc(p.name)}</b><span>${full(p.match)}</span></div><i class="pm-b" style="--w:${Math.round(p.match / max * 100)}%"></i>
+      <small>${full(p.country_known)} in a persona country by domain · ${full(p.country_open)} on .com and other global domains · ${full(p.said_yes_before)} said yes before</small>${big ? `<small>${full(p.by_list)} matched on the list's industry · ${full(p.by_name)} on the company name</small>` : ''}</div>`).join('');
+    return `<div class="mx-sub">Prospects that fit each persona</div><div class="pms">${rows}</div>
+      <p class="nt">Matched ${esc(dshort(ML.matched_at))} on industry, company name and country (email domain). The list holds no job titles or company sizes, so titles and size are applied when rows are enriched before a send.</p>`;
+  }
+  function detailMaster(x) {
+    const ML = x.master;
+    drawer(head(x) + `<h4>The master list</h4>${kv([['File', ML.file], ['Built', dshort(ML.built)], ['Prospects', full(ML.rows)], ['Personal, role and junk addresses left out', full(ML.excluded_type)], ['Declined an earlier invite, left out', full(ML.excluded_declined)], ['Usable', full(ML.usable)], ['With an industry on the list or in the company name', full(ML.with_industry)], ['With a country from the email domain', full(ML.with_country)], ['Fit at least one persona', full(ML.any_persona)]])}
+      <p class="sm"><a href="${esc(ML.drive)}" target="_blank" rel="noopener">Open the master list in Drive</a></p>${masterHtml(ML, true)}`);
   }
   // Prospect lists: every list on its own row with its size, link and what it produced.
   function listsHtml(PL) {
     const rows = [...PL].sort((a, b) => ((b.res || {}).reg || 0) - ((a.res || {}).reg || 0) || (b.count || 0) - (a.count || 0));
-    const c = v => v == null ? '·' : full(v);
+    const c = v => full(v || 0);
     return `<div class="mx-sub">Each prospect list, best first</div><div class="lcs">${rows.map(l => { const r = l.res || {}; const used = r.campaigns > 0, part = used && r.matched < r.campaigns;
-      const v = (n, lab) => `<div><b>${lab === 'Prospects' || (used && (!/Registered|Attended|Calls/.test(lab) || r.matched)) ? c(n) : '·'}</b><span>${lab}${part && /Registered|Attended|Calls/.test(lab) ? ' (some waves not matched)' : ''}</span></div>`;
-      return `<div class="lc${used ? '' : ' fresh'}"><a class="lc-n" href="https://usetantra.com/contacts/lists" target="_blank" rel="noopener" title="Open the prospect lists in the main app">${esc(l.name)}</a><small>${esc(l.label || '')}${l.channel === 'linkedin' ? ' · LinkedIn' : ''} · ${used ? `${c(r.campaigns)} campaign${r.campaigns === 1 ? '' : 's'}` : 'not used by a calendar campaign'}</small>
+      const v = (n, lab) => `<div><b>${lab === 'Prospects' || (used && (!/Registered|Attended|Calls/.test(lab) || r.matched)) ? c(n) : '0'}</b><span>${lab}${part && /Registered|Attended|Calls/.test(lab) ? ' (some waves not matched)' : ''}</span></div>`;
+      return `<div class="lc${used ? '' : ' fresh'}"><a class="lc-n" href="https://usetantra.com/contacts/lists" target="_blank" rel="noopener" title="Open the prospect lists in the main app">${esc(l.name)}</a><small>${esc(l.label || '')}${l.channel === 'linkedin' ? ' · LinkedIn' : ''} · ${used ? `${c(r.campaigns)} campaign${r.campaigns === 1 ? '' : 's'}` : (l.used_by || []).length ? 'not used for this webinar' : 'not used by a calendar campaign'}</small>
         <div class="lc-k">${v(l.count, 'Prospects')}${v(r.invites, 'Invites sent')}${v(r.yes, 'Yes or maybe')}${v(r.reg, 'Registered')}${v(r.live, 'Attended live')}${v(r.booked, 'Calls booked')}</div></div>`; }).join('')}</div>
       <p class="nt">Results per list: each campaign's wave results shared by the invites it sent. LinkedIn lists feed LinkedIn campaigns, which report by sender.</p>`;
   }
@@ -809,12 +923,12 @@
   function numsHtml(x) {
     if (x.nc) return '';
     const out = [];
-    if (x.att) { const A = x.att; out.push(`<div class="mx-sub">Live room, every session (WebinarJam)</div><div class="kbs">${[['Registered in WebinarJam', full(A.registered)], ['Attended live', full(A.attended)], ['Show-up rate', pct(rate(A.attended, A.registered))], ['Watched the replay', full(A.replay)], ['Missed it', full(A.missed)], ['Average watch time', A.avg_min == null ? '·' : A.avg_min + ' min'], ['Median watch time', A.median_min == null ? '·' : A.median_min + ' min'], ['Attendees with a watch time', full(A.with_minutes)], ...(A.bands || []).map(b => ['Watched ' + b[0].toLowerCase(), full(b[1])])].map(r => `<div class="kb"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`); }
+    if (x.att) { const A = x.att; out.push(`<div class="mx-sub">Live room, every session (WebinarJam)</div><div class="kbs">${[['Registered in WebinarJam', full(A.registered)], ['Attended live', full(A.attended)], ['Show-up rate', pct(rate(A.attended, A.registered))], ['Watched the replay', full(A.replay)], ['Missed it', full(A.missed)], ['Average watch time', A.avg_min == null ? '0 min' : A.avg_min + ' min'], ['Median watch time', A.median_min == null ? '0 min' : A.median_min + ' min'], ['Attendees with a watch time', full(A.with_minutes)], ...(A.bands || []).map(b => ['Watched ' + b[0].toLowerCase(), full(b[1])])].map(r => `<div class="kb"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`); }
     if (x.sess && x.sess.length) { const dd = d => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      out.push(`<div class="mx-sub">Per session</div><div class="kt-w"><table class="kt"><thead><tr><th>Session</th><th>Reg.</th><th>Live</th><th>Show-up</th><th title="Left early">Left</th><th>Replay</th><th>Missed</th><th title="Calls booked">Calls</th></tr></thead><tbody>${x.sess.map(r => `<tr class="${r.next ? 'nx' : ''}"><td>${esc(dd(r.date))}${r.next ? ' <em>next</em>' : ''}</td><td>${full(r.registered)}</td><td>${r.next ? '·' : full(r.attended)}</td><td class="${r.show_up_verdict || ''}">${r.show_up == null ? '·' : pct(r.show_up)}</td><td>${r.next ? '·' : full(r.left_early)}</td><td>${r.next ? '·' : full(r.replay)}</td><td>${r.next ? '·' : full(r.missed)}</td><td>${r.next ? '·' : full(r.calls_booked)}</td></tr>`).join('')}</tbody></table></div>`); }
+      out.push(`<div class="mx-sub">Per session</div><div class="kt-w"><table class="kt"><thead><tr><th>Session</th><th>Reg.</th><th>Live</th><th>Show-up</th><th title="Left early">Left</th><th>Replay</th><th>Missed</th><th title="Calls booked">Calls</th></tr></thead><tbody>${x.sess.map(r => `<tr class="${r.next ? 'nx' : ''}"><td>${esc(dd(r.date))}${r.next ? ' <em>next</em>' : ''}</td><td>${full(r.registered)}</td><td>${r.next ? 'Upcoming' : full(r.attended)}</td><td class="${r.show_up_verdict || ''}">${r.show_up == null ? '0%' : pct(r.show_up)}</td><td>${r.next ? 'Upcoming' : full(r.left_early)}</td><td>${r.next ? 'Upcoming' : full(r.replay)}</td><td>${r.next ? 'Upcoming' : full(r.missed)}</td><td>${r.next ? 'Upcoming' : full(r.calls_booked)}</td></tr>`).join('')}</tbody></table></div>`); }
     if (x.routes) { const tot = x.routes.reduce((s2, r) => s2 + r[1], 0); out.push(`<div class="mx-sub">How people registered</div><div class="kbs src">${x.routes.map(r => `<div class="kb"><span>${esc(r[0])}</span><b>${full(r[1])}</b><em>${shareOf(r[1], tot)}</em><i class="kb-bar" style="--w:${tot ? Math.round(r[1] / tot * 100) : 0}%"></i></div>`).join('')}</div>`); }
     for (const sr of x.srcs || []) out.push(srcHtml(sr));
-    if (x.dest) out.push(`<div class="mx-sub">Where the link clicks went</div>${x.dest.length ? `<div class="kbs">${x.dest.map(r => `<div class="kb"><span>${esc(r[0])}</span><b>${full(r[1])}</b><em>${full(r[2])} people</em></div>`).join('')}<div class="kb nc"><span>New registrations from these clicks</span><b>Not tracked</b><em>reminders go to people already registered</em></div></div>` : `<p class="nt">No tracked link in these messages yet.</p>`}`);
+    if (x.dest) out.push(`<div class="mx-sub">Where the link clicks went</div>${x.dest.length ? `<div class="kbs">${x.dest.map(r => `<div class="kb"><span>${esc(r[0])}</span><b>${full(r[1])}</b><em>${full(r[2])} people</em></div>`).join('')}</div>` : `<p class="nt">No tracked link in these messages yet.</p>`}`);
     if (x.steps && x.steps.length) out.push(`<div class="mx-sub">Link clicks by message</div><div class="kbs">${x.steps.map(r => `<div class="kb"><span>${esc(r[0])}</span><b>${full(r[1])}</b><em>${pct(rate(r[1], r[2]))} of ${full(r[2])} sent</em></div>`).join('')}</div>`);
     const L2 = linkItems(x).filter(l => l.counted);
     if (L2.length) { const cl = L2.reduce((s2, l) => s2 + (l.clicks || 0), 0), pp = L2.reduce((s2, l) => s2 + (l.people || 0), 0), hit = L2.filter(l => l.clicks).sort((p, q) => q.clicks - p.clicks), zero = L2.length - hit.length;
@@ -822,7 +936,7 @@
         ...hit.map(l => `<div class="kb"><span>${esc([l.el, l.channel, l.step].filter(Boolean).join(' · ') || l.note || shortUrl(l.short || l.url))}</span><b>${full(l.clicks)}</b>${l.people != null ? `<em>${full(l.people)} people</em>` : ''}</div>`),
         zero ? `<div class="kb nc"><span>Links with no click yet</span><b>${zero}</b></div>` : ''].join('')}</div>`); }
     if (x.personas) out.push(personasHtml(x.personas));
-    if (x.plists) out.push(listsHtml(x.plists));
+    if (x.master) out.push(masterHtml(x.master));
     const H2 = (x.hover || []).filter(r => r && r[1] != null && r[1] !== '' && !/^Tracked: /.test(r[0]) && !(x.att && / registered · /.test(r[1])));
     // Every number gets its own KPI box: the label says what it is, the value is the number, any context sits under it.
     // Rows named "Step: KPI" are grouped under their step, so each step reads as its own set of KPIs.
@@ -835,28 +949,41 @@
   }
   function trfHtml(x) {
     if (!x.traffic) return '';
-    const cell = ([l, v]) => `<div class="kb${v == null || typeof v === 'string' ? ' mu2' : ''}"><span>${esc(l)}</span><b>${esc(v == null ? 'not measured' : typeof v === 'string' ? v : full(v))}</b></div>`;
+    const cell = ([l, v]) => `<div class="kb"><span>${esc(l)}</span><b>${esc(typeof v === 'string' ? v : full(v || 0))}</b></div>`;
     return `<div class="mx-sub">Trackers on this page</div><div class="trf2">${x.traffic.map(r => `<div class="tr2${r.log ? ' log' : ''}"><div class="tr2-h">${logo(r.k, 'xs')}<span><em>${esc(r.name)}</em><small>${esc(r.range)}</small></span></div>
       ${r.warn ? `<div class="tr2-w">${esc(r.warn)}</div>` : ''}${r.note ? `<small class="tr2-n">${esc(r.note)}</small>` : ''}<div class="kbs">${r.cells.map(cell).join('')}</div></div>`).join('')}</div>`;
   }
+  function cwHtml(x) {
+    if (!x.cw || !x.cw.length) return '';
+    const v = (n, kind) => esc(fmt(n, kind));
+    const none = x.cw.some(r => r[3]);
+    return `<div class="mx-sub">Cold and warm traffic, counted apart</div><div class="cwt"><div class="cw-h"><span></span><b class="c">Cold traffic</b><b class="w">Warm traffic</b>${none ? '<b>No source tag</b>' : ''}</div>${x.cw.map(r => `<div class="cw-r"><span>${esc(r[0])}</span><b>${v(r[1], r[4])}</b><b>${v(r[2], r[4])}</b>${none ? `<b class="mu">${v(r[3], r[4])}</b>` : ''}</div>`).join('')}</div>`;
+  }
   function metricsHtml(x, big) {
-    if (x.nc) return `<div class="sec mx"><div class="mx-h"><span>Metrics vs target</span></div><p class="nt no">${NC}: nothing to measure yet.</p>${chanHtml(x)}</div>`;
-    const k = (x.kpis || []).map(v => `<div class="${v[0] == null ? 'nc' : ''}"><b>${esc(fmt(v[0], v[2], x.cur))}</b><span>${esc(v[1])}</span></div>`).join('');
     const trf = trfHtml(x);
-    const one = ONE(), W = one ? ((ctx().plan || {}).WPM || 4) : 1, per = one ? 'This webinar vs per-webinar target' : `Last ${CTX ? CTX.N4 : 4} webinars vs monthly target`;
-    const T = x.tgt && x.tgt.rows ? x.tgt.rows.filter(r => r && r[0] != null) : [];
-    const row = r => { const tgt = r[0] / W, has = r[4] != null && tgt > 0, q = has ? r[4] / tgt : null, cl = q == null ? '' : q >= 1 ? 'ok' : q >= 0.7 ? 'mid' : 'lo';
-      return `<div class="mt ${cl}"><div class="mt-l"><span>${esc(r[1])}</span>${big && r[3] ? `<small>${esc(r[3])}</small>` : ''}</div><div class="mt-v"><b>${esc(r[4] == null ? '·' : tv(r[4], r[2]))}</b><i>of ${esc(tv(one ? Math.ceil(tgt) : tgt, r[2]))}</i></div>${has ? `<div class="mt-b" aria-hidden="true"><i style="--w:${Math.min(100, Math.round(q * 100))}%"></i></div><em>${pct(q)}</em>` : `<div class="mt-b none" aria-hidden="true"></div><em class="mu">${r[4] == null ? 'not measured' : 'no target'}</em>`}</div>`; };
-    const shown = T;
-    const why = !k ? `<p class="${x.state === 'done' ? 'twy' : 'ncx'}">${esc(x.why || 'No numbers read yet')}</p>` : '';
-    return `<div class="sec mx"><div class="mx-h"><span>Metrics vs target</span><small>${esc(per)}</small></div>${k ? `<div class="tk">${k}</div>` : why}${chanHtml(x)}${trf}
-      ${shown.length ? `<div class="mts">${shown.map(row).join('')}</div>${T.length > shown.length ? `<small class="mu mx-more">${T.length - shown.length} more targets inside</small>` : ''}` : `<p class="nt">No target for this box: it is not a step the revenue math counts.</p>`}${big && x.tgt && x.tgt.note ? `<p class="nt">${esc(x.tgt.note)}</p>` : ''}</div>`;
+    const one = ONE(), W = one ? ((ctx().plan || {}).WPM || 4) : 1, per = one ? 'Target per webinar' : `Last ${CTX ? CTX.N4 : 4} webinars against the monthly target`;
+    const T = x.tgt && x.tgt.rows ? x.tgt.rows.filter(r => r && r[0] > 0 && !/per webinar/i.test(r[1])) : [];
+    const boxes = (x.kpis || []).map(v => ({ v: v[0], l: v[1], kind: v[2], t: null }));
+    const num = v => (typeof v === 'number' && !isNaN(v) ? v : null);
+    for (const r of T) {
+      const m = r[4] || 0, hit = boxes.find(o => !o.t && num(o.v) != null && o.kind !== 'pct' && Math.round(num(o.v)) === Math.round(m));
+      if (hit) hit.t = r; else boxes.push({ v: m, l: r[1], kind: r[2], t: r });
+    }
+    const box = o => {
+      if (!o.t) return `<div><b>${esc(fmt(o.v, o.kind, x.cur))}</b><span>${esc(o.l)}</span></div>`;
+      const r = o.t, tgt = r[0] / W, q = tgt > 0 ? (r[4] || 0) / tgt : 0, cl = q >= 1 ? 'ok' : q >= 0.7 ? 'mid' : 'lo';
+      const tip = [r[1], r[3], per].filter(Boolean).join('\n');
+      return `<div class="kt ${cl}" title="${esc(tip)}"><b>${esc(o.kind === 'money' ? tv(o.v || 0, 'money') : fmt(o.v, o.kind, x.cur))}</b><span>${esc(o.l)}</span><small>of ${esc(tv(one ? Math.ceil(tgt) : tgt, r[2]))} · ${pct(q)}</small><i class="kt-b" style="--w:${Math.min(100, Math.round(q * 100))}%"></i>${big && r[3] ? `<em>${esc(r[3])}</em>` : ''}</div>`;
+    };
+    const k = boxes.map(box).join('');
+    const why = !k ? `<p class="twy">${esc(x.why || '')}</p>` : '';
+    return `<div class="sec mx">${k ? `<div class="tk">${k}</div>` : why}${cwHtml(x)}${chanHtml(x)}${trf}${big && x.tgt && x.tgt.note ? `<p class="nt">${esc(x.tgt.note)}</p>` : ''}</div>`;
   }
   function kpiSec(x) {
     const md = TMODE[x.id] || MODE;
-    const k = (x.kpis || []).slice(0, 3).map(v => `<div class="${v[0] == null ? 'nc' : ''}"><b>${esc(fmt(v[0], v[2], x.cur))}</b><span>${esc(v[1])}</span></div>`).join('');
+    const k = (x.kpis || []).slice(0, 3).map(v => `<div><b>${esc(fmt(v[0], v[2], x.cur))}</b><span>${esc(v[1])}</span></div>`).join('');
     const trf = trfHtml(x);
-    const kb = x.nc ? `<p class="nt no">${NC}: nothing to measure yet.</p>` : k ? `<div class="tk">${k}</div>${trf}` : `<p class="${x.state === 'done' ? 'twy' : 'ncx'}">${esc(x.why || 'No numbers read yet')}</p>${trf}`;
+    const kb = k ? `<div class="tk">${k}</div>${trf}` : `<p class="${x.state === 'done' ? 'twy' : 'ncx'}">${esc(x.why || 'No numbers read yet')}</p>${trf}`;
     return `<div class="sec kps"><div class="seg" role="tablist" aria-label="KPIs or targets"><button type="button" role="tab" class="sg${md === 'kpi' ? ' on' : ''}" data-mode="kpi" data-for="${esc(x.id)}" aria-selected="${md === 'kpi'}">KPIs</button><button type="button" role="tab" class="sg${md === 'tgt' ? ' on' : ''}" data-mode="tgt" data-for="${esc(x.id)}" aria-selected="${md === 'tgt'}">Targets</button></div>${md === 'tgt' ? targetHtml(x) : kb}</div>`;
   }
 
@@ -884,7 +1011,7 @@
       ${LFORM[x.id] ? formHtml(x) : `<button type="button" class="lk-new" data-for="${esc(x.id)}">+ Create a tracked link</button>`}`;
     const counted = L.filter(l => l.counted), clicks = counted.reduce((s, l) => s + (l.clicks || 0), 0), ppl = counted.reduce((s, l) => s + (l.people || 0), 0);
     const an = counted.length ? `<div class="lan-s"><span><b>${full(clicks)}</b> clicks</span>${counted.some(l => l.people != null) ? `<span><b>${full(ppl)}</b> people</span>` : ''}<span><b>${counted.length}</b> links</span></div>
-      <table class="lan"><thead><tr><th>Link</th><th>Clicks</th><th>People</th><th>Last click</th></tr></thead><tbody>${[...counted].sort((a, b) => (b.clicks || 0) - (a.clicks || 0)).slice(0, 8).map(l => `<tr><td><span class="lan-u">${esc(shortUrl(l.short || l.url).replace(/^[^/]+/, ''))}</span><small>${esc([l.el, l.channel, l.step].filter(Boolean).join(' · ') || l.note || '')}</small></td><td>${full(l.clicks)}</td><td>${l.people == null ? '·' : full(l.people)}</td><td>${l.last ? esc(dshort(l.last)) : '·'}</td></tr>`).join('')}</tbody></table>${counted.length > 8 ? `<small class="mu">${counted.length - 8} more with fewer clicks</small>` : ''}`
+      <table class="lan"><thead><tr><th>Link</th><th>Clicks</th><th>People</th><th>Last click</th></tr></thead><tbody>${[...counted].sort((a, b) => (b.clicks || 0) - (a.clicks || 0)).slice(0, 8).map(l => `<tr><td><span class="lan-u">${esc(shortUrl(l.short || l.url).replace(/^[^/]+/, ''))}</span><small>${esc([l.el, l.channel, l.step].filter(Boolean).join(' · ') || l.note || '')}</small></td><td>${full(l.clicks)}</td><td>${l.people == null ? '0' : full(l.people)}</td><td>${l.last ? esc(dshort(l.last)) : '0'}</td></tr>`).join('')}</tbody></table>${counted.length > 8 ? `<small class="mu">${counted.length - 8} more with fewer clicks</small>` : ''}`
       : `<p class="nt">${L.length ? 'Clicks are not counted for these links: they are plain UTM links. Create a short tracked link to count clicks and people.' : 'No tracked link yet, so no clicks to show.'}</p>`;
     return `<div class="sec lsec"><div class="sec-h"><span>Tracked links</span><span class="seg sm"><button type="button" class="ltab${tab === 'links' ? ' on' : ''}" data-tab="links" data-for="${esc(x.id)}">Links</button><button type="button" class="ltab${tab === 'an' ? ' on' : ''}" data-tab="an" data-for="${esc(x.id)}">Analytics</button></span></div>${tab === 'an' ? an : links}</div>`;
   }
@@ -903,35 +1030,272 @@
   }
   function retile(id) { const el = document.querySelector(`#grid .tl[data-t="${CSS.escape(id)}"]`); const x = TILES[id]; if (!el || !x) return; el.outerHTML = tileHtml(x); redraw(); }
 
+
+  // ---------------------------------------------------------------- one sales pipeline: every lead end to end (5 Dec 2026)
+  // The leads come from their own endpoint (built with the snapshot). Each card is one person across the webinar, sales and plans
+  // boards, in the furthest stage reached, with every source and step: list, channel and wave, sender, landing page, how they
+  // registered, each session, the call, the sales and plans stage, the payment. Team and test deals are kept out of every count.
+  let LEADS = null, KF = 'all', KQ = '', KTEST = false; const KMORE = {}, KN = 25;
+  const JK = { list: 'Prospect list', chan: 'Channel', sender: 'Sender', tag: 'Link tag', page: 'Landing page', route: 'Registered by', ses: 'Session', call: 'Strategy call', survey: 'Survey', sales: 'Sales board', plans: 'Plans board', pay: 'Payment' };
+  const JPFX = { list: 'List: ', page: 'Page: ', tag: 'utm_content: ' };
+  const KGRP = { all: 'All leads', cold: 'Cold', warm: 'Warm', none: 'No source tag' };
+  const CALLCOL = new Set(['booked', 'held', 'proposal', 'won']);
+  async function loadLeads() {
+    try { LEADS = await api('/api/control/leads'); } catch (e) { LEADS = { error: e.message, cards: [], columns: [] }; }
+    if (M) render();
+  }
+  function leadsNow(withTest) {
+    if (!LEADS || !(LEADS.cards || []).length) return null;
+    const one = ONE() ? M.webinar : null;
+    const cards = LEADS.cards.filter(c => (withTest || !c.x) && (!one || (c.ses || []).includes(one)));
+    const g = { cold: { n: 0, calls: 0, won: 0 }, warm: { n: 0, calls: 0, won: 0 }, none: { n: 0, calls: 0, won: 0 } };
+    for (const c of cards) { if (c.x) continue; const o = g[c.g] || g.none; o.n++; if (CALLCOL.has(c.col)) o.calls++; if (c.col === 'won') o.won++; }
+    const t = k => g.cold[k] + g.warm[k] + g.none[k];
+    return { cards, n: t('n'), calls: t('calls'), won: t('won'), plans: cards.filter(c => !c.x && (c.j || []).some(j => j[0] === 'plans')).length, g };
+  }
+  // ---- The board is a copy of the CRM's Deals board (Adi, 5 Dec 2026): same header, filters, summary, funnel totals, columns
+  // and cards, on the CRM's own deals read through its API (worker/src/boards.js). One click on a card opens that deal in the
+  // CRM. "Every lead, end to end" is the same board with one card per person in the furthest stage they reached.
+  let BOARDS = null, BPL = 'all', KOWN = '', KOUT = '';
+  async function loadBoards() { try { BOARDS = await api('/api/control/boards'); } catch (e) { BOARDS = { error: e.message, pipelines: [] }; } if (M) { reboard(); const rv = document.querySelector('.rcv[data-rk="revenue"]'), cx = CTX; if (cx) { const h = recoveryHtml('revenue', cx); if (rv) rv.outerHTML = h || ''; else { const bd = document.querySelector('.stb[data-stb="revenue"]'); if (bd && h) bd.insertAdjacentHTML('afterend', h); } redraw(); } } }
+  const CRMD = 'https://crm.usetantra.com/deals/';
+  const KCOL = { reg: '#6366f1', missed: '#f59e0b', replay: '#0ea5e9', live: '#10b981', lead: '#8b5cf6', booked: '#6366f1', held: '#14b8a6', proposal: '#eab308', won: '#22c55e', lost: '#94a3b8' };
+  const money0 = (c, cur) => { try { return ((c || 0) / 100).toLocaleString('en-US', { style: 'currency', currency: cur || 'USD', maximumFractionDigits: 0 }); } catch (e) { return '$' + Math.round((c || 0) / 100).toLocaleString('en-US'); } };
+  const ord = d => d + (d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th');
+  const callTxt = iso => { const d = new Date(iso); if (isNaN(d)) return ''; const z = (new Intl.DateTimeFormat('en-GB', { timeZoneName: 'short' }).formatToParts(d).find(p => p.type === 'timeZoneName') || {}).value || '';
+    let h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0'), ap = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12;
+    return `${d.toLocaleString('en-US', { month: 'short' })} ${ord(d.getDate())}, ${h}:${m} ${ap} ${z}`; };
+  const initials2 = n => String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('') || '?';
+  const MSG_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>';
+  const CAL_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>';
+  function dealIndex() { const m = new Map(); for (const p of (BOARDS && BOARDS.pipelines) || []) for (const d of p.deals) m.set(d.i, d); return m; }
+  function cbCard(d) {
+    const av = d.oa ? `<img src="${esc(d.oa)}" alt="${esc(d.o || '')}" referrerpolicy="no-referrer">` : `<b>${d.o ? esc(initials2(d.o)) : '?'}</b>`;
+    return `<a class="cb-card" href="${CRMD + encodeURIComponent(d.i)}" target="_blank" rel="noopener" title="Open ${esc(d.n)} in the CRM">
+      <div class="cb-top"><p title="${esc(d.n)}">${esc(d.n)}</p>${d.st === 'refunded' ? '<span class="cb-chip rf">Refunded</span>' : ''}<span class="cb-av" title="Host: ${esc(d.o || 'unassigned')}">${av}</span></div>
+      <dl class="cb-dl"><dt>Source</dt><dd>${d.src ? esc(d.src) : '<i>None</i>'}</dd><dt>Value</dt><dd>${esc(money0(d.v, d.cur))}</dd></dl>
+      <div class="cb-ft"><span class="cb-msg" data-compose="${esc(d.i)}" role="button" tabindex="0" title="${d.m ? `${d.m} message${d.m === 1 ? '' : 's'}${d.r ? `, ${d.r} from them` : ''}. Open the conversation` : 'Open the conversation'}">${MSG_SVG}${d.m ? `<em class="${d.r ? 'rp' : ''}">${d.m > 99 ? '99+' : d.m}</em>` : ''}</span>
+      ${d.ca ? `<span class="cb-call" title="Call time">${CAL_SVG}${esc(callTxt(d.ca))}</span>` : ''}</div></a>`;
+  }
+  // The deals of the chosen board, filtered like the CRM (search, owner, outcome), with the columns to draw them in.
+  function boardNow() {
+    const P = (BOARDS && BOARDS.pipelines) || [], q = KQ.trim().toLowerCase(), one = ONE() ? M.webinar : null;
+    const pass = d => (!q || `${d.n} ${d.e || ''} ${d.co || ''} ${d.src || ''}`.toLowerCase().includes(q)) && (!KOWN || d.o === KOWN) && (!KOUT || (KOUT === 'open' ? d.st === 'open' : d.st === KOUT));
+    if (BPL === 'all') {
+      if (!LEADS || !(LEADS.cards || []).length) return null;
+      const DI = dealIndex();
+      const cards = LEADS.cards.filter(c => !c.x && (!one || (c.ses || []).includes(one)) && (KF === 'all' || c.g === KF)).map(c => {
+        const d = DI.get(c.i) || {}; return { ...d, i: c.i, n: d.n || c.n, co: d.co || c.co, st: d.st || (c.col === 'won' ? 'won' : c.col === 'lost' ? 'lost' : 'open'), v: d.v != null ? d.v : Math.round((c.v || 0) * 100), _col: c.col }; });
+      return { name: 'Every lead, end to end', all: cards, deals: cards.filter(pass), cols: (LEADS.columns || []).map(([k, l]) => ({ id: k, name: l, color: KCOL[k] })), colOf: d => d._col };
+    }
+    const p = P.find(x => x.id === BPL); if (!p) return null;
+    return { name: p.name, all: p.deals, deals: p.deals.filter(pass), cols: p.stages, colOf: d => d.s, webinar: /webinar/i.test(p.name) };
+  }
+  function kanbanCols() {
+    const B = boardNow(); if (!B) return '';
+    return B.cols.map(st => { const ds = B.deals.filter(d => B.colOf(d) === st.id), lim = KMORE[st.id] || 40, val = ds.reduce((t, d) => t + (d.st === 'refunded' ? 0 : d.v || 0), 0);
+      return `<div class="cb-col"><div class="cb-ch"><span class="cb-cn"><i style="background:${esc(st.color || 'rgb(163 161 157)')}"></i>${esc(st.name)}<span>${full(ds.length)}</span></span><small>${esc(money0(val))}</small></div>
+        <div class="cb-cb">${ds.slice(0, lim).map(cbCard).join('')}${ds.length ? '' : '<p class="cb-e">No deals here</p>'}${ds.length > lim ? `<button type="button" class="cb-more" data-kmore="${esc(st.id)}">Load ${full(Math.min(40, ds.length - lim))} more</button>` : ''}</div></div>`; }).join('');
+  }
+  const FTOT = [['ew-registered', 'Registrations'], ['ew-attended', 'Attended'], ['ew-missed', 'Missed'], ['ew-watched-replay', 'Watched replay'], ['ew-call-booked', 'Calls booked'], ['ew-os-buyer', 'Purchased']];
+  function kanbanHtml() {
+    if (!BOARDS || !LEADS) return '<div class="kbd crmb"><p class="cb-e">Loading the deals…</p></div>';
+    const P = BOARDS.pipelines || [];
+    if (!P.length && !(LEADS.cards || []).length) return `<div class="kbd crmb"><p class="cb-e">${esc(BOARDS.error || LEADS.error || 'No deals yet')}</p></div>`;
+    const B = boardNow(); if (!B) { BPL = P[0] ? P[0].id : 'all'; return kanbanHtml(); }
+    const open = B.all.filter(d => d.st === 'open'), won = B.all.filter(d => d.st === 'won'), lost = B.all.filter(d => d.st === 'lost');
+    const owners = [...new Set(B.all.map(d => d.o).filter(Boolean))].sort();
+    const sel = (id, val, opts, label) => `<select class="cb-in" id="${id}" aria-label="${esc(label)}">${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    const sum = [['Open deals', full(open.length)], ['Open pipeline', money0(open.reduce((t, d) => t + (d.v || 0), 0))], ['Won', `${full(won.length)} · ${money0(won.reduce((t, d) => t + (d.v || 0), 0))}`], ['Win rate', won.length + lost.length ? pct(won.length / (won.length + lost.length)) : '0%']];
+    let ft = '';
+    if (B.webinar) { const n = FTOT.map(([t, l]) => [l, B.all.filter(d => (d.g || []).includes(t)).length]);
+      if (n[0][1]) ft = `<div class="cb-ft2">${n.map(([l, v], i) => `<div><span>${esc(l)}</span><b>${full(v)}${i ? `<small>${Math.round(v / n[0][1] * 100)}%</small>` : ''}</b></div>`).join('')}</div>`; }
+    return `<div class="kbd crmb">
+      <div class="cb-hd"><div><h3>Deals</h3><p>${full(B.all.length)} deal${B.all.length === 1 ? '' : 's'} · ${esc(money0(open.reduce((t, d) => t + (d.v || 0), 0)))} open</p></div>
+        <div class="cb-tools">${sel('kpl', BPL, [['all', 'Every lead, end to end'], ...P.map(p => [p.id, p.name])], 'Pipeline')}
+          <label class="cb-s"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg><input id="ksearch" class="cb-in" type="search" placeholder="Search deals or people" value="${esc(KQ)}" autocomplete="off" aria-label="Search deals or people"></label>
+          ${sel('kown', KOWN, [['', 'Everyone'], ...owners.map(o => [o, o])], 'Owner')}${sel('kout', KOUT, [['', 'Every outcome'], ['open', 'Open'], ['won', 'Won'], ['lost', 'Lost']], 'Outcome')}
+          ${BPL === 'all' ? sel('kgrp', KF, Object.entries(KGRP).map(([k, l]) => [k, k === 'all' ? 'Cold and warm' : l]), 'Traffic') : ''}</div></div>
+      <div class="cb-sum">${sum.map(([l, v]) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}</div>${ft}
+      <div class="cb-cols" id="kbcols">${kanbanCols()}</div></div>`;
+  }
+  const reboard = () => { const el = document.querySelector('.kbd'); if (el) el.outerHTML = kanbanHtml(); redraw(); };
+
+  // ---------------------------------------------------------------- cost engine (5 Dec 2026): every node's cost, month and webinar
+  // The worker prices every line (seats, subscriptions, metered SMS, WhatsApp, calls and AI) and names the boxes it belongs to;
+  // a line is split evenly over the boxes it matches, so the boxes add up to the total. Rebuilt with every Refresh and hourly.
+  let COSTMAP = null;
+  const cmoney = v => v == null ? 'Price not entered' : '$' + (Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en-US') : (Math.round(v * 100) / 100).toFixed(2));
+  function mapCosts(tiles) {
+    const C = M && M.model && M.model.costs, map = {}, loose = [];
+    for (const t of tiles) map[t.id] = [];
+    const match = (t, pt) => pt.endsWith('*') ? t.id.startsWith(pt.slice(0, -1)) : /^s\d:/.test(pt) ? t.stage === +pt[1] && t.col === pt.slice(3) : t.id === pt;
+    for (const l of (C && C.lines) || []) {
+      let hit = []; for (const grp of l.at || []) { hit = tiles.filter(t => grp.some(pt => match(t, pt))); if (hit.length) break; }
+      if (!hit.length) { loose.push(l); continue; }
+      for (const t of hit) map[t.id].push({ l, share: 1 / hit.length });
+    }
+    return { map, loose };
+  }
+  function costSec(x) {
+    const C = M.model.costs; if (!C || !C.lines) return '';
+    const L = (COSTMAP && COSTMAP.map[x.id]) || [], one = ONE();
+    const sum = k => L.reduce((t, { l, share }) => t + (l[k] == null ? 0 : l[k] * share), 0);
+    const un = L.filter(({ l }) => l.month == null);
+    const kb = (v, lab, sub) => `<div class="kb"><span>${esc(lab)}</span><b>${esc(cmoney(v))}</b>${sub ? `<em>${esc(sub)}</em>` : ''}</div>`;
+    const bx = one ? [kb(sum('webinar'), 'Cost of this webinar', C.window ? `${C.window.days} days to the session` : ''), kb(sum('month'), `Cost in ${C.month_label}`)] : [kb(sum('month'), `Cost in ${C.month_label}`, 'fixed costs in full, metered to date'), kb(sum('webinar'), 'Cost per webinar', `${C.webinars_in_month} webinar${C.webinars_in_month === 1 ? '' : 's'} this month`)];
+    return `<div class="sec mx cst"><div class="mx-sub">Cost</div><div class="kbs">${bx.join('')}${un.length ? `<div class="kb nc"><span>Price not entered</span><b>${un.length}</b><em>${esc(un.map(u => u.l.label).join(', '))}</em></div>` : ''}</div>
+      ${L.length ? `<details class="cst-d"><summary>What it is made of (${L.length})</summary>${L.map(({ l, share }) => `<div class="cst-r"><span>${esc(l.label)}${share < 1 ? ` <small>${Math.round(share * 100)}% share</small>` : ''}</span><b>${esc(l.month == null ? 'Price not entered' : cmoney((one ? l.webinar : l.month) * share))}</b></div>`).join('')}</details>` : '<p class="nt">No paid tool or metered spend on this box.</p>'}
+      <button type="button" class="lk-new cst-e" data-costs="1">Edit costs</button></div>`;
+  }
+  function openCosts(msg) {
+    const C = M.model.costs || {}, L = C.lines || [], one = ONE(), T = C.total || {};
+    const fx = L.filter(l => l.kind === 'fixed'), me = L.filter(l => l.kind === 'metered');
+    const row = l => `<form class="cfx" data-cost="${esc(l.key)}"><div class="cfx-t"><b>${esc(l.label)}</b><small>${esc(l.src || '')}</small></div>
+      <label><span>${l.qty_of ? `$ a ${l.qty_of === 'domains' ? 'domain' : 'seat'} a month × ${full(l.qty)}` : '$ a month'}</span><input name="${l.qty_of ? 'unit' : 'monthly'}" inputmode="decimal" value="${esc(l.qty_of ? (l.unit == null ? '' : l.unit) : (l.monthly == null ? '' : l.monthly))}" placeholder="Not entered"></label>
+      <strong class="${l.month == null ? 'no' : ''}">${esc(l.month == null ? 'Price not entered' : cmoney(l.month) + ' a month')}</strong><button type="submit" class="cp-btn sm">Save</button>${l.custom ? `<button type="button" class="cp-btn sm" data-cdel="${esc(l.key)}">Remove</button>` : ''}</form>`;
+    const loose = (COSTMAP && COSTMAP.loose) || [];
+    drawer(`<div class="dh">${logo('money', 'mid')}<h3>Cost engine</h3></div><div class="cp-why">Every cost of the funnel, worked out again on every Refresh and every hour: seats and subscriptions at the prices below, and the SMS, WhatsApp, calls and AI the CRM records as they happen. Each box on the panel shows its share.</div>
+      ${boxes([[`Cost in ${C.month_label || 'this month'}`, cmoney(T.month)], [one ? 'Cost of this webinar' : 'Cost per webinar', cmoney(T.webinar)], ['Webinars this month', full(C.webinars_in_month)], ['Prices not entered', full(T.unpriced)]])}
+      ${msg ? `<p class="nt ${msg.ok ? '' : 'no'}">${esc(msg.text)}</p>` : ''}
+      <h4>Seats and subscriptions</h4><div class="cfxs">${fx.map(row).join('')}</div>
+      <h4>Metered spend, read from the CRM</h4>${me.length ? kv(me.map(l => [l.label, `${cmoney(l.month)} this month · ${cmoney(l.webinar)} ${one ? 'this webinar' : 'per webinar'} · ${full(l.n)} charges`])) : '<p class="mu sm">No metered spend this month.</p>'}
+      ${loose.length ? `<p class="mu sm">In the totals, on no box in this view: ${esc(loose.map(l => l.label).join(', '))}.</p>` : ''}
+      <h4>Add a cost</h4><form class="cfx add" data-cost=""><div class="cfx-t"><input name="label" placeholder="What it is, for example Zoom Pro" aria-label="What the cost is"></div>
+      <label><span>On the box</span><select name="at">${Object.values(TILES).filter(t => !t.nc).map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('')}</select></label>
+      <label><span>$ a month</span><input name="monthly" inputmode="decimal" placeholder="0"></label><button type="submit" class="cp-btn sm pri">Add</button></form>`);
+  }
+  async function saveCost(body) {
+    try { M = await api('/api/control/costs' + q(), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); render(); openCosts({ ok: true, text: 'Saved. Every box shows the new cost.' }); }
+    catch (err) { openCosts({ ok: false, text: err.message }); }
+  }
+
   // ---------------------------------------------------------------- rendering
   const STAGES = [
     [1, 'traffic', 'Traffic engine', 'Who we target, who sends on each channel, and the tracked link each one carries'],
     [2, 'landing', 'Registration engine', 'Where each flow lands, its traffic, and every way people register'],
-    [3, 'nurture', 'Reminder engine', 'Confirmations and reminders on every channel, with their templates'],
+    [3, 'nurture', 'Reminder engine', 'Confirmations, reminders and AI reminder calls before the session, and the post-webinar follow-ups after it'],
     [4, 'conversion', 'Conversion engine', 'The session, the replay and the strategy call'],
     [5, 'revenue', 'Sales engine', 'Deals, payments, revenue and the sales follow-ups on every channel'],
-    [6, 'growth', 'Nurture engine', 'Re-invites, long-term nurture and the newsletter'],
+    [6, 'growth', 'Nurture engine', 'Re-invites to the next session, long-term nurture and the newsletter'],
   ];
+
+  // The page chain of a landing funnel (designer review, 5 Dec 2026): each page in the order people move through it, with
+  // its views and the share of the step before. No live page is framed here: that would count as a visit in Tantra tracking.
+  const CHAIN = [[/^\/$/, 'Registration page'], [/^\/thank-you$/, 'Thank you'], [/^\/confirmation$/, 'Confirmation and calculator'], [/^\/calculator$/, 'Revenue calculator'], [/^\/tantra-plans(\/|$)/, 'Plans'], [/^\/(adi|bhaskar|hello\/[a-z]+)$/, 'Personal page']];
+  function pageChain(host, h) {
+    const P = h.pages || {}, steps = [];
+    for (const [re, label] of CHAIN) { if (label === 'Personal page' && host !== 'hello.jointantra.com') continue; const ks = Object.keys(P).filter(k => re.test(k)); if (!ks.length) continue; const n = ks.reduce((t, k) => t + P[k], 0); if (n) steps.push({ label, path: ks.length > 1 ? ks[0].replace(/\/[^/]*$/, '/…') : ks[0], n, url: `https://${host}${ks.sort((a, b) => P[b] - P[a])[0]}` }); }
+    return steps.length > 1 ? steps : null;
+  }
+  function chainHtml(x) {
+    const S = x.chain; if (!S) return '';
+    return `<div class="sec pch"><div class="mx-sub">Pages in order, people at each step</div><div class="pch-r">${S.map((p, i) => `${i ? `<span class="pch-a" title="Share of the step before">→<small>${esc(p.n > S[i - 1].n ? 'plus direct' : pct(rate(p.n, S[i - 1].n)))}</small></span>` : ''}<a class="pch-p" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc('Open ' + p.url)}"><span class="pch-th" aria-hidden="true"><i></i><i></i><i></i></span><b>${esc(p.label)}</b><small>${esc(p.path)}</small><em>${esc(full(p.n))}</em></a>`).join('')}</div></div>`;
+  }
   function tileHtml(x) {
     const warn = (x.warn || []).map(w => `<div class="wn">${esc(w)}</div>`).join('');
-    return `<div class="tl ${x.state === 'done' ? 'ok' : 'no'}${x.nc ? ' ncb' : ''}${x.flow ? ' f-' + x.flow : ''}" data-t="${esc(x.id)}" tabindex="0" role="button" aria-label="${esc(x.title)}">
+    return `<div class="tl ${x.state === 'done' ? 'ok' : 'no'}${x.nc ? ' ncb' : ''}${x.kanban ? ' wide' : ''}${x.flow ? ' f-' + x.flow : ''}" data-t="${esc(x.id)}" tabindex="0" role="button" aria-label="${esc(x.title)}">
       <div class="tl-logo">${logo(x.logo, 'big')}</div>
       <div class="tl-h"><span class="tt">${esc(x.title)}</span>${x.pill || ''}</div>${x.stage === 2 && x.flow ? `<span class="fl-tag ${x.flow}">${x.flow === 'cold' ? 'Cold traffic flow' : 'Warm traffic flow'}</span>` : ''}
-      ${metricsHtml(x)}${numsHtml(x)}${warn}${x.nc ? `<p class="ncx">${esc(x.why || '')}</p>` : ''}${accountsHtml(x)}${domainsHtml(x)}${tplInline(x)}${linksSec(x)}</div>`;
+      ${metricsHtml(x)}${chainHtml(x)}${x.kanban ? kanbanHtml() : ''}${costSec(x)}${numsHtml(x)}${warn}${x.nc ? `<p class="ncx">Setup left: ${esc(x.why || '')}</p>` : ''}${accountsHtml(x)}${brandHtml(x)}${domainsHtml(x)}${tplInline(x)}${linksSec(x)}</div>`;
   }
-  const SHUT = new Set((() => { try { const v = JSON.parse(localStorage.getItem('cp-shut') || '[]'); return Array.isArray(v) ? v.filter(k => typeof k === 'string') : []; } catch (e) { return []; } })());
+  const ALLST = ['traffic', 'landing', 'nurture', 'conversion', 'revenue', 'growth'];
+  // Folded first view (designer review, Adi 5 Dec 2026): every stage starts folded to one line; open one and the next lights up.
+  const SHUT = new Set((() => { try { const raw = localStorage.getItem('cp-fold2'); if (raw == null) return ALLST; const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v.filter(k => typeof k === 'string') : []; } catch (e) { return []; } })());
   const sx = (key, shut) => `<button type="button" class="sx" data-sx="${esc(key)}" aria-expanded="${!shut}" aria-label="${shut ? 'Expand' : 'Collapse'} this stage"><i></i>${shut ? 'Expand' : 'Collapse'}</button>`;
+  function stageEq(key, c) {
+    const p = c.plan; if (!p) return '';
+    const T = c.T4 || {}, L = c.L || {}, one = ONE(), W = one ? p.WPM : 1, tg = v => Math.ceil(v / W);
+    const wl = L.warm_cal || {}, wreg = (wl.agg || {}).reg || 0, wr = rate(wreg, wl.reach || 0);
+    const sur = rate(T.live || 0, T.due || T.reg || 0), br = rate(T.booked || 0, T.live || 0), cr = rate(T.bought || 0, T.booked || 0), rr = rate(T.reg || 0, T.reached || 0);
+    const acv = T.bought ? (T.revenue || 0) / T.bought : p.ACV;
+    const n0 = v => full(v || 0), pc = v => pct(v || 0);
+    const E = {
+      traffic: ['R = N × RR', [['R', 'Registrations', n0(T.reg)], ['N', 'People reached (invites sent, prospects messaged)', n0(T.reached)], ['RR', 'Registration rate', pc(rr)]],
+        `${n0(T.reached)} × ${pc(rr)} = ${n0(T.reg)}`, `R ${full(tg(p.R))}`],
+      landing: ['R = RSVP + PAGE + ROOM', [['RSVP', 'Registered by calendar RSVP', n0(T.rsvp)], ['PAGE', 'Registered on a landing page', n0(T.page)], ['ROOM', 'Registered straight in WebinarJam', n0(T.direct)]],
+        `${n0(T.rsvp)} + ${n0(T.page)} + ${n0(T.direct)} = ${n0((T.rsvp || 0) + (T.page || 0) + (T.direct || 0))}`, `R ${full(tg(p.R))}`],
+      nurture: ['A = R × SUR', [['A', 'Attended live', n0(T.live)], ['R', 'Registrations due', n0(T.due || T.reg)], ['SUR', 'Show-up rate', pc(sur)]],
+        `${n0(T.due || T.reg)} × ${pc(sur)} = ${n0(T.live)}`, `A ${full(tg(p.A))} at SUR ${pct(p.SUR)}`],
+      conversion: ['B = A × BR', [['B', 'Strategy calls booked', n0(T.booked)], ['A', 'Attended live', n0(T.live)], ['BR', 'Booking rate', pc(br)]],
+        `${n0(T.live)} × ${pc(br)} = ${n0(T.booked)}`, `B ${full(tg(p.B))} at BR ${pct(p.BR)}`],
+      revenue: ['REV = B × CR × ACV', [['REV', 'Revenue closed', usd(T.revenue || 0)], ['B', 'Strategy calls booked', n0(T.booked)], ['CR', 'Close rate', pc(cr)], ['ACV', 'Average contract value', usd(acv)]],
+        `${n0(T.booked)} × ${pc(cr)} × ${usd(acv)} = ${usd((T.booked || 0) * (cr || 0) * acv)}`, `${usd(p.G / W)} (D ${+(p.D / W).toFixed(1)} × ${usd(p.ACV)})`],
+      growth: ['RB = M × RIR', [['RB', 'Registrations back from re-invites', n0(wreg)], ['M', 'Missed people re-invited', n0(wl.reach)], ['RIR', 'Re-invite to registration rate', pc(wr)]],
+        `${n0(wl.reach)} × ${pc(wr)} = ${n0(wreg)}`, `${full(tg(p.R - p.A))} missed to re-invite`],
+    }[key];
+    if (!E) return '';
+    return `<div class="seq"><div class="seq-f"><code>${esc(E[0])}</code><span class="seq-w">${esc(one ? 'This webinar' : `Last ${c.N4 || 4} webinars`)}: <b>${esc(E[2])}</b></span><span class="seq-t">Target ${esc(one ? 'per webinar' : 'a month')}: <b>${esc(E[3])}</b></span></div>
+      <div class="seq-v">${E[1].map(v => `<span><code>${esc(v[0])}</code>${esc(v[1])} <b>${esc(v[2])}</b></span>`).join('')}</div></div>`;
+  }
+
+  // In and out on every stage title (designer review, 5 Dec 2026): people in from the stage above, people sent back
+  // from a later stage, and people sent on, split into first timers and people back for another session.
+  function flowNums(c) {
+    const T = c.T4 || {}, L = c.L || {}, wc = L.warm_cal || {}, mc = L.missed_cal || {};
+    const back = ((wc.agg || {}).reg || 0) + ((mc.agg || {}).reg || 0), reinv = (wc.reach || 0) + (mc.reach || 0);
+    const reg = T.reg || 0, rep0 = Math.min(back, reg);
+    return { T, wc, mc, back, reinv, reg, rep: rep0, fresh: reg - rep0 };
+  }
+  function ioHtml(key, c) {
+    const F = flowNums(c), T = F.T, n0 = v => full(v || 0);
+    const chip = (ic, v, l, cls) => `<span class="io ${cls || ''}" title="${esc(l)}"><i>${ic}</i><b>${esc(v)}</b><em>${esc(l)}</em></span>`;
+    const R = {
+      traffic: [chip('↓', n0(T.reached), 'reached'), chip('↩', n0(F.reinv), 're-invites sent back in', 'bk'), chip('→', n0(F.reg), `registered: ${n0(F.fresh)} new, ${n0(F.rep)} back again`, 'out')],
+      landing: [chip('↓', n0(T.page_visits), 'page visits'), chip('↓', n0(T.yes), 'calendar yes or maybe'), chip('→', n0((T.rsvp || 0) + (T.page || 0) + (T.direct || 0)), 'registered', 'out')],
+      nurture: [chip('↓', n0(T.due || T.reg), 'registered for held sessions'), chip('→', n0(T.live), 'attended live', 'out')],
+      conversion: [chip('↓', n0(T.live), 'attended live'), chip('↩', n0((F.mc.agg || {}).reg), F.mc.reach ? `no-shows back from missed re-invites (${n0(F.mc.reach)} sent)` : 'no-shows back from missed re-invites', 'bk'), chip('→', n0(T.booked), 'calls booked', 'out')],
+      revenue: [chip('↓', n0(T.booked), 'calls booked'), chip('→', n0(T.bought), 'deals won', 'out')],
+      growth: [chip('↓', n0(T.missed), 'missed the session'), chip('↩', n0(F.back), 'registered again (back to Registration)', 'bk')],
+    }[key] || [];
+    return R.length ? `<span class="ios">${R.join('')}</span>` : '';
+  }
+  // Flow bands between stages: the band's width is the number of people moving down, cold and warm drawn apart.
+  function bandHtml(n, c) {
+    const T = c.T4 || {}, CO = c.CW.cold, WA = c.CW.warm, NO = c.CW.none;
+    const B = { 2: ['reg', 'registered, into the Registration engine'], 3: ['reg', 'registered, into the Reminder engine'], 4: ['live', 'attended live, into the Conversion engine'], 5: ['booked', 'booked a call, into the Sales engine'], 6: ['missed', 'missed the session, into the Nurture engine'] }[n];
+    if (!B) return '';
+    const k = B[0], tot = T[k] || 0, top = Math.max(1, T.reached || 0, tot);
+    const w = tot ? Math.max(3, Math.round(Math.sqrt(tot / top) * 100)) : 1;
+    const co = CO[k] || 0, wa = WA[k] || 0, no = NO[k] || 0, sum = co + wa + no || 1;
+    const seg = (v, cl, l) => v ? `<i class="${cl}" style="flex:${v}" title="${esc(full(v) + ' ' + l)}"></i>` : '';
+    return `<div class="fband" title="${esc(full(tot) + ' people ' + B[1])}"><div class="fb-bar" style="width:${w}%">${seg(co, 'cold', 'cold traffic')}${seg(wa, 'warm', 'warm traffic')}${seg(no, 'none', 'no source tag')}</div><span class="fb-n"><b>${esc(full(tot))}</b> ${esc(B[1])}${co + wa ? ` · cold ${esc(full(co))}, warm ${esc(full(wa))}` : ''}</span></div>`;
+  }
+  // Recovery loops under every stage (designer review, 5 Dec 2026): who stalled here and what brought them back.
+  function recoveryHtml(key, c) {
+    const F = flowNums(c), T = F.T, n0 = v => full(v || 0);
+    const HS = ((c.TR || {}).hosts || []).filter(h => FUNNEL_HOSTS.includes(h.host)), fs = HS.reduce((t, h) => t + ((h.ev || {}).form_started || 0), 0), fd = Math.max(HS.reduce((t, h) => t + ((h.ev || {}).form_submitted || 0), 0), T.page || 0);
+    const PLS = (BOARDS && BOARDS.pipelines) || [], SN = {}; for (const p of PLS) for (const st of p.stages || []) SN[st.id] = st;
+    const deals = PLS.filter(p => /sales/i.test(p.name || '')).flatMap(p => p.deals || []), stOf = d => SN[d.s] || {};
+    const noShow = deals.filter(d => /no.?show|resched/i.test(stOf(d).name || '')).length;
+    const lost = deals.filter(d => stOf(d).kind === 'lost' || /lost/i.test(stOf(d).name || '')).length;
+    const L = {
+      traffic: [['Warm re-invites', `${n0(F.wc.reach)} sent to past registrants and yes answers`, `${n0((F.wc.agg || {}).reg)} registered`, rate((F.wc.agg || {}).reg, F.wc.reach)]],
+      landing: fs ? [['Started the form, did not finish', `${n0(fs)} form starts on the funnel pages`, `${n0(Math.max(0, fs - fd))} left before submitting`, rate(Math.max(0, fs - fd), fs)]] : null,
+      conversion: [['Missed re-invites', F.mc.reach ? `${n0(F.mc.reach)} sent to registrants who did not attend` : 'Sent before this session to registrants who did not attend', `${n0((F.mc.agg || {}).reg)} registered again`, rate((F.mc.agg || {}).reg, F.mc.reach)], ['Replay', `${n0(T.missed)} missed live`, `${n0(T.replay)} watched the replay`, rate(T.replay, T.missed)]],
+      revenue: PLS.length ? [['Booked, did not show', 'Deals in a no-show or reschedule stage', `${n0(noShow)} in the loop`, null], ['Closed lost', 'Moved to long-term nurture', `${n0(lost)} deals`, null]] : null,
+    }[key];
+    if (!L) return '';
+    return `<div class="rcv" data-rk="${esc(key)}">${L.map(r => `<span class="rcv-i"><i class="rcv-ic">↻</i><b>${esc(r[0])}</b><em>${esc(r[1])}</em><strong>${esc(r[2])}</strong>${r[3] != null ? `<s>${esc(pct(r[3]))}</s>` : ''}</span>`).join('')}</div>`;
+  }
+  function goSignal(k) {
+    document.querySelectorAll('.sth.go').forEach(el => el.classList.remove('go'));
+    if (!k) return; const i = ALLST.indexOf(k), nx = ALLST[i + 1]; if (!nx || !SHUT.has(nx)) return;
+    const h = document.getElementById('st-' + nx); if (h) h.classList.add('go');
+  }
+  let COMPACT = (() => { try { return localStorage.getItem('cp-compact') !== '0'; } catch (e) { return true; } })();
   function stageHead(key, n, title, sub, c, ok, todo, shut) {
+    const io = ioHtml(key, c);
     const s = c.KS[key]; const terms = s ? s.terms.filter(t => t.value != null).slice(0, 4) : [];
     if (c.plan) { const p = c.plan; const TG = { traffic: [[p.R, 'Registrations a month (R)', `A ÷ SUR ${pct(p.SUR)}`], [Math.ceil(p.R / p.WPM), 'Registrations per webinar', `R ÷ ${p.WPM}`]], landing: [[p.R, 'Registrations a month (R)', 'RSVP, page and room together']], nurture: [[p.A, 'Show-ups a month (A)', `R × SUR ${pct(p.SUR)}`]], conversion: [[p.B, 'Calls booked a month (B)', `A × BR ${pct(p.BR)}`], [p.A, 'Attend live (A)', `R × SUR ${pct(p.SUR)}`]], revenue: [[p.D, 'Deals a month (D)', `B × CR ${pct(p.CR)}`], [p.G, 'Revenue a month', `D × ACV ${usd(p.ACV)}`, 'money']], growth: [[p.R - p.A, 'Missed people to re-invite', 'R − A'], [p.R - p.D, 'Into the 52-week nurture', 'R − D']] }[key] || [];
       const tr0 = terms.map(t => `<div class="rt"><span>${esc(t.name)} (${esc(t.short)})</span><b>${esc(fmt(t.value, t.unit === 'rate' ? 'pct' : t.unit === 'money' ? 'money' : null))}</b>${chip(t.verdict)}</div>`).join('');
-      return `<div class="sth${shut ? ' shut' : ''}" id="st-${key}" data-sxh="${esc(key)}">${sx(key, shut)}<span class="rn">${n}</span><div class="sth-t"><h3>${esc(title)}</h3><p>${esc(sub)}</p><span class="rc"><i class="ok"></i>${ok} live <i class="no"></i>${todo} to do</span></div><div class="sth-k">${tr0}${TG.map(t => `<div class="rt tg"><span>Target: ${esc(t[1])}</span><b>${esc(tv(t[0], t[3]))}</b><small>${esc(t[2])}</small></div>`).join('')}</div>${s ? `<button type="button" class="rb" data-stage="${esc(key)}">All ${s.terms.length} KPIs</button>` : ''}</div>`; }
+      return `<div class="sth${shut ? ' shut' : ''}" id="st-${key}" data-sxh="${esc(key)}">${sx(key, shut)}<span class="rn">${n}</span><div class="sth-t"><h3>${esc(title)}</h3><p>${esc(sub)}</p><span class="rc"><i class="ok"></i>${ok} live <i class="no"></i>${todo} to do</span>${io}${stageEq(key, c)}</div><div class="sth-k">${tr0}</div>${s ? `<button type="button" class="rb" data-stage="${esc(key)}">All ${s.terms.length} KPIs</button>` : ''}</div>`; }
     const tr = terms.map(t => `<div class="rt"><span>${esc(t.name)} (${esc(t.short)})</span><b>${esc(fmt(t.value, t.unit === 'rate' ? 'pct' : t.unit === 'money' ? 'money' : null))}</b>${chip(t.verdict)}</div>`).join('');
-    return `<div class="sth${shut ? ' shut' : ''}" id="st-${key}" data-sxh="${esc(key)}">${sx(key, shut)}<span class="rn">${n}</span><div class="sth-t"><h3>${esc(title)}</h3><p>${esc(sub)}</p><span class="rc"><i class="ok"></i>${ok} live <i class="no"></i>${todo} to do</span></div><div class="sth-k">${tr}</div>${s ? `<button type="button" class="rb" data-stage="${esc(key)}">All ${s.terms.length} KPIs</button>` : ''}</div>`;
+    return `<div class="sth${shut ? ' shut' : ''}" id="st-${key}" data-sxh="${esc(key)}">${sx(key, shut)}<span class="rn">${n}</span><div class="sth-t"><h3>${esc(title)}</h3><p>${esc(sub)}</p><span class="rc"><i class="ok"></i>${ok} live <i class="no"></i>${todo} to do</span>${io}</div><div class="sth-k">${tr}</div>${s ? `<button type="button" class="rb" data-stage="${esc(key)}">All ${s.terms.length} KPIs</button>` : ''}</div>`;
   }
   // The status bar: every number in its own outlined KPI box, grouped by stage (Adi, 5 Dec 2026: no sub-lines of extra numbers).
   function statusHtml(c) {
-    const { T, E, TR } = c;
+    const { T, E, TR } = c, CO = c.CW.cold, WA = c.CW.warm, NO = c.CW.none;
     const raw = (TR.cf || []).reduce((s, h) => s + h.views, 0), loads = (TR.hosts || []).filter(h => FUNNEL_HOSTS.includes(h.host)).reduce((s, h) => s + ((h.ev || {}).landing_page_viewed || 0), 0);
     const usd0 = v => '$' + Math.round(v || 0).toLocaleString('en-US');
     const k = (v, l, kind, vd, main) => `<div class="kb${main ? ' main' : ''}"><span>${esc(l)}</span><b>${esc(kind === 'usd' ? usd0(v) : kind === 'big' ? big(v) : fmt(v, kind))}</b>${vd ? chip(vd) : ''}</div>`;
@@ -939,11 +1303,16 @@
     return `<div class="sbar2">
       ${g('Reach', [k(T.reached, 'People reached', null, null, true), k(T.invites, 'Calendar invites sent'), k(T.prospects, 'LinkedIn prospects messaged')])}
       ${g('Landing pages', [k(T.page_visits, 'Visits by unique people', null, null, true), k(loads, 'Page loads (Tantra tracking)', 'big'), k(raw, 'Raw page loads (Cloudflare)', 'big')])}
-      ${g('Registration', [k(T.reg, 'Registrations', null, null, true), k(rate(T.reg, T.reached), 'Registered of people reached', 'pct'), k(rate(T.page_signups, T.page_visits), 'Page visit to sign-up', 'pct')])}
-      ${g('Show-up', [k((E.live || {}).rate, named('SUR'), 'pct', verdictOf((E.live || {}).rate, (E.live || {}).bench), true), k(T.live, 'Attended live'), k(T.due, 'Registered for held sessions')])}
-      ${g('Booking', [k(T.booked, 'Calls booked', null, null, true), k(rate(T.booked, T.live), named('BR'), 'pct', verdictOf((E.booked || {}).rate, (E.booked || {}).bench))])}
+      ${g('Registration', [k(CO.reg, 'Cold registrations', null, null, true), k(WA.reg, 'Warm registrations', null, null, true), k(NO.reg, 'No source tag')])}
+      ${g('Show-up', [k(rate(CO.live, CO.due), 'Cold show-up rate', 'pct', null, true), k(rate(WA.live, WA.due), 'Warm show-up rate', 'pct', null, true), k(CO.live, 'Cold: attended live'), k(WA.live, 'Warm: attended live')])}
+      ${g('Booking', [k(CO.booked, 'Cold: calls booked', null, null, true), k(WA.booked, 'Warm: calls booked', null, null, true), k(rate(CO.booked, CO.live), 'Cold booking rate', 'pct'), k(rate(WA.booked, WA.live), 'Warm booking rate', 'pct')])}
+      ${(C0 => C0 && C0.total ? g('Cost', [`<div class="kb main"><span>${esc(ONE() ? 'Cost of this webinar' : 'Cost per webinar')}</span><b>${esc(cmoney(C0.total.webinar))}</b></div>`, `<div class="kb"><span>Cost in ${esc(C0.month_label)}</span><b>${esc(cmoney(C0.total.month))}</b></div>`,
+        `<div class="kb"><span>Cost per registration</span><b>${esc(perReg(c, C0))}</b></div>`, `<div class="kb"><span>Cost per call booked</span><b>${esc(perCall(c, C0))}</b></div>`, C0.total.unpriced ? `<button type="button" class="kb nc kb-btn" data-costs="1"><span>Prices not entered</span><b>${C0.total.unpriced}</b><em>Enter them</em></button>` : '']) : '')(c.m.costs)}
       ${g('Revenue', [k(Math.max(T.revenue || 0, c.PAY.usd || 0), 'Revenue', 'usd', null, true), k(Math.max(T.bought || 0, c.PAY.n || 0), 'Club payments'), k(offerAcv(), offerPick() === 'mix' ? 'Average offer (ACV)' : 'Offer (ACV)', 'usd')])}</div>`;
   }
+  // per registration and per call: the webinar's cost over its registrants or calls (all webinars: the average of the last ones)
+  const perOf = (c, C0, k) => { const n = ONE() ? (c.T || {})[k] : ((c.T4 || {})[k] || 0) / (c.N4 || 1); return n ? cmoney(C0.total.webinar / n) : 'No ' + (k === 'reg' ? 'registration' : 'call') + ' yet'; };
+  const perReg = (c, C0) => perOf(c, C0, 'reg'), perCall = (c, C0) => perOf(c, C0, 'booked');
   function goalHtml(p) {
     return `<div class="goal">
       <label class="goal-in"><span>Monthly revenue goal</span><b>$</b><input id="goal" inputmode="numeric" value="${esc(Math.round(p.G).toLocaleString('en-US'))}" aria-label="Monthly revenue goal in US dollars"></label>
@@ -953,13 +1322,13 @@
   const colStyle = col => `grid-column:${COLI[col] + 1}`;
   function render() {
     // /studio (the node design variations) reuses these exact nodes and draws them itself
-    if (window.CP_HEADLESS) { const c = ctx(); CTX = c; const tiles = buildTiles(c); c.plan = assignTargets(c, tiles); window.CP = { OFFERS, offerPick, M, c, tiles, plan: c.plan, STAGES, COLS, fmt, pct, full, usd, verdictOf, LG, logo, acct, face, phone, tplRows, linkItems, linkChip, esc, ONE, WL, reload: () => load(W) }; window.dispatchEvent(new Event('cp:data')); return; }
+    if (window.CP_HEADLESS) { const c = ctx(); CTX = c; const tiles = buildTiles(c); c.plan = assignTargets(c, tiles); COSTMAP = mapCosts(tiles); window.CP = { OFFERS, offerPick, M, c, tiles, plan: c.plan, STAGES, COLS, fmt, pct, full, usd, verdictOf, LG, logo, acct, face, phone, tplRows, linkItems, linkChip, esc, ONE, WL, reload: () => load(W) }; window.dispatchEvent(new Event('cp:data')); return; }
     const c = ctx(), m = c.m; CTX = c;
     $('#built').textContent = 'Updated ' + ago(M.built_at);
     const sel = $('#webinar');
     sel.innerHTML = `<option value="all">All webinars (total)</option>` + (M.webinars || []).map(x => `<option value="${esc(x.date)}">${esc(x.label)} webinar · ${full(x.reg)} registered</option>`).join('');
     sel.value = M.webinar || 'all';
-    const tiles = buildTiles(c); c.plan = assignTargets(c, tiles); TILES = Object.fromEntries(tiles.map(t => [t.id, t])); EDGES = buildEdges(tiles);
+    const tiles = buildTiles(c); c.plan = assignTargets(c, tiles); TILES = Object.fromEntries(tiles.map(t => [t.id, t])); EDGES = buildEdges(tiles); COSTMAP = mapCosts(tiles);
     const done = tiles.filter(t => t.state === 'done' && !t.nc).length, todo = tiles.length - done;
     const alerts = m.alerts || [];
     const cell = (stage, col) => { const ts = tiles.filter(t => t.stage === stage && t.col === col), cc = COLS[COLI[col]]; return `<div class="cell ${ts.length ? '' : 'empty'}" data-c="c:${stage}:${col}" style="${colStyle(col)}">${ts.length ? ts.map(tileHtml).join('') : `<span class="emp">${logo(cc.logo, 'xs')}<b>${esc(cc.name)}</b>Not used at this stage</span>`}</div>`; };
@@ -979,10 +1348,11 @@
       } else if (n === 4) body = span(ts);
       else body = (n === 5 ? span(ts.filter(t => t.span)) : '') + colRow() + (n !== 5 ? span(ts.filter(t => t.span)) : '');
       const shut = SHUT.has(key);
-      return stageHead(key, n, title, sub, c, ok, ts.length - ok, shut) + `<div class="stb${shut ? ' col' : ''}" data-stb="${key}">${body}</div>`;
+      return bandHtml(n, c) + stageHead(key, n, title, sub, c, ok, ts.length - ok, shut) + `<div class="stb${shut ? ' col' : ''}" data-stb="${key}">${body}</div>` + recoveryHtml(key, c);
     }).join('');
+    $('#app').classList.toggle('compact', COMPACT);
     $('#app').innerHTML = `<div class="hd"><div><span class="k">Control Panel · ${ONE() ? esc(WL()) + ' webinar' : 'all webinars'}</span><h1>${esc(m.funnel.name)}</h1></div>
-        <div class="hs"><button type="button" class="cp-btn" id="revm">Revenue method</button><span class="pl on">${done} live</span><span class="pl off">${todo} to do or not configured</span>${alerts.length ? `<button type="button" class="pl off al" id="alerts">${alerts.length} alert${alerts.length > 1 ? 's' : ''}</button>` : ''}</div></div>
+        <div class="hs"><button type="button" class="cp-btn" data-fold="none">Open every stage</button><button type="button" class="cp-btn" data-fold="all">Fold every stage</button><button type="button" class="cp-btn" id="cmode" aria-pressed="${COMPACT}">${COMPACT ? 'Show full boxes' : 'Show compact boxes'}</button><button type="button" class="cp-btn" id="revm">Revenue method</button><span class="pl on">${done} live</span><span class="pl off">${todo} to do or setup left</span>${alerts.length ? `<button type="button" class="pl off al" id="alerts">${alerts.length} alert${alerts.length > 1 ? 's' : ''}</button>` : ''}</div></div>
       ${ONE() ? `<p class="scope">Every number is for the <b>${esc(WL())} webinar</b>: its invites, its registrants and what they did at it; page traffic from the day after the previous session up to this one. Senders, LinkedIn, content, sequences and the CRM's KPI terms cover all webinars. <a href="?webinar=all" data-w="all">Show all webinars</a></p>` : ''}
       ${statusHtml(c)}${goalHtml(c.plan)}
       <div class="legend"><span><i class="lg-cold"></i>Cold traffic flow: calendar invites to ${COLD}</span><span><i class="lg-warm"></i>Warm traffic flow: every other channel to ${WARM.join(' and ')}</span><span><i class="lg-n"></i>Shared path</span><span><i class="lg-x"></i>To do or pointing at the wrong flow</span><span class="mu">Scroll sideways for every channel. Click a box for the detail, a link to copy it.</span></div>
@@ -998,7 +1368,7 @@
     const pos = id => { const el = gr.querySelector(/^c:/.test(id) ? `[data-c="${id}"]` : `.tl[data-t="${id}"]`); if (!el || !el.getClientRects().length) return null; let r = el.getBoundingClientRect();
       if (/^c:/.test(id)) { const kids = [...el.querySelectorAll('.tl:not(.ncb)')]; if (kids.length) { const f = kids[0].getBoundingClientRect(), l = kids[kids.length - 1].getBoundingClientRect(); r = { left: f.left, right: f.right, top: f.top, bottom: l.bottom, width: f.width }; } }
       const L = r.left - box.left, T = r.top - box.top - (/^c:/.test(id) ? 0 : 38); return { l: L, r: r.right - box.left, t: T, b: r.bottom - box.top, cx: L + (r.right - r.left) / 2, cy: T + (r.bottom - box.top - T) / 2 }; };
-    let out = '<defs>' + ['cold', 'warm', 'n', 'x'].map(k => `<marker id="ah-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-${k}"/></marker>`).join('') + '</defs>';
+    let out = '<defs>' + ['cold', 'warm', 'n', 'x'].map(k => `<marker id="ah-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="16" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" class="ah-${k}"/></marker>`).join('') + '</defs>';
     for (const ed of EDGES) {
       const a = pos(ed.a), b = pos(ed.b); if (!a || !b) continue;
       let d;
@@ -1009,7 +1379,8 @@
       const ta = TILES[ed.a], tb = TILES[ed.b];
       const bad = ed.flow === 'wrong' || (tb && tb.state !== 'done') || (ta && ta.state !== 'done');
       const k = bad ? 'x' : ed.flow === 'cold' ? 'cold' : ed.flow === 'warm' ? 'warm' : 'n';
-      out += `<path class="w w-${k}" data-f="${esc(ed.a)}" data-t="${esc(ed.b)}" d="${d}" marker-end="url(#ah-${k})"/><path class="wf w-${k}" data-f="${esc(ed.a)}" data-t="${esc(ed.b)}" d="${d}"/>`;
+      const vmax = Math.max(1, ...EDGES.map(z => z.vol || 0)), sw = ed.vol ? (1.5 + 12 * Math.sqrt(ed.vol / vmax)).toFixed(1) : null;
+      out += `<path class="w w-${k}" data-f="${esc(ed.a)}" data-t="${esc(ed.b)}" d="${d}" marker-end="url(#ah-${k})"${sw ? ` style="stroke-width:${sw}px"` : ''}>${ed.vol ? `<title>${esc(full(ed.vol))} people</title>` : ''}</path><path class="wf w-${k}" data-f="${esc(ed.a)}" data-t="${esc(ed.b)}" d="${d}"/>`;
     }
     svg.innerHTML = out;
   }
@@ -1065,7 +1436,7 @@
 
   // ---------------------------------------------------------------- drawers
   function drawer(html) { hideTip(); $('#drawer').innerHTML = `<button class="x" id="dx" aria-label="Close">×</button>${html}`; $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); $('#drawer').scrollTop = 0; $('#dx').focus(); }
-  const head = (x, sub) => `<span class="cp-badge ${x.state === 'done' ? 'ok' : 'no'}">${x.state === 'done' ? '✓ Live' : x.nc ? '✕ Not configured' : '✕ To do'}</span><div class="dh">${logo(x.logo, 'mid')}<h3>${esc(x.title)}</h3></div>${sub ? `<div class="dsub">${esc(sub)}</div>` : ''}${x.why ? `<div class="cp-why">${esc(x.why)}</div>` : ''}${x.id ? metricsHtml(x, true) + numsHtml(x) : ''}${x.id ? accountsHtml(x) : sendersHtml(x.senders, null, x.sendersLabel)}`;
+  const head = (x, sub) => `<span class="cp-badge ${x.state === 'done' ? 'ok' : 'no'}">${x.state === 'done' ? '✓ Live' : x.nc ? '✕ Setup left' : '✕ To do'}</span><div class="dh">${logo(x.logo, 'mid')}<h3>${esc(x.title)}</h3></div>${sub ? `<div class="dsub">${esc(sub)}</div>` : ''}${x.why ? `<div class="cp-why">${esc(x.why)}</div>` : ''}${x.id ? metricsHtml(x, true) + numsHtml(x) : ''}${x.id ? accountsHtml(x, true) : sendersHtml(x.senders, null, x.sendersLabel)}`;
   const boxes = rows => `<div class="kbs">${rows.map(r => `<div class="kb"><span>${esc(r[0])}</span><b>${esc(r[1])}</b>${r[2] ? chip(r[2]) : ''}</div>`).join('')}</div>`;
   const kv = rows => `<table class="cp-tbl kv">${rows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}${r[2] ? ' ' + chip(r[2]) : ''}</td></tr>`).join('')}</table>`;
   const li = items => `<ul class="cp-li">${items.map(i => `<li class="${i.state === 'done' ? 'ok' : 'no'}"><i></i><span>${esc(i.name)}<small>${esc(i.note || '')}</small></span></li>`).join('')}</ul>`;
@@ -1077,9 +1448,11 @@
 
   function openTile(id, toTemplates) {
     const x = TILES[id]; if (!x) return;
-    if (x.detail && !toTemplates) return x.detail(x);
+    const addBrand = () => { const b = brandHtml(x, true), d = $('#drawer'); if (b && d && !d.querySelector('.brd')) d.insertAdjacentHTML('beforeend', b); };
+    if (x.detail && !toTemplates) { const r = x.detail(x); addBrand(); return r; }
     const n = (M.model.nodes || []).find(z => z.id === x.node) || {};
     drawer(head(x, n.sub) + (toTemplates ? versionsFull(x) : '') + `${linksBlock(x)}${toTemplates ? '' : versionsFull(x)}${(n.list || []).length ? `<h4>Details</h4>${li(n.list)}` : ''}`);
+    addBrand();
   }
   function openRevenue() {
     const { T, E, m } = ctx(); const re = (m.kpi || {}).revenue_equation; if (!re) return;
@@ -1090,7 +1463,7 @@
       proj *= v || 0; const vd = k === 'R' || k === 'ACV' ? null : verdictOf(lv, s.bench);
       return `<div class="eqt ${vd || ''}"><span>${esc(named(k, s.name))}</span><b>${esc(fmt(v, k === 'R' ? null : k === 'ACV' ? 'money' : 'pct', CUR))}</b><small>${k === 'ACV' ? (offerPick() === 'mix' ? 'average of the three club offers' : esc(offerName()) + ' price') : (usedBench ? 'benchmark, nothing measured yet' : 'measured') + (s.bench ? ' · benchmark ' + esc(benchTxt(s.bench)) : '')}</small></div>`;
     }).join('<i>×</i>');
-    drawer(`<div class="dh">${logo('money', 'mid')}<h3>Revenue method</h3></div><div class="cp-why">${esc(named('REV'))} = ${['R', 'SUR', 'BR', 'CR', 'ACV'].map(k => esc(named(k, (st[k] || {}).name))).join(' × ')}</div>${TILES.pl_rev ? metricsHtml(TILES.pl_rev, true) : ''}
+    drawer(`<div class="dh">${logo('money', 'mid')}<h3>Revenue method</h3></div><div class="cp-why">${esc(named('REV'))} = ${['R', 'SUR', 'BR', 'CR', 'ACV'].map(k => esc(named(k, (st[k] || {}).name))).join(' × ')}</div>${TILES.pl_board ? metricsHtml(TILES.pl_board, true) : ''}
       <div class="eqv">${parts}<i>=</i><div class="eqt res"><span>${esc(named('REV'))}, projected</span><b>${esc(fmt(proj, 'money', CUR))}</b><small>${esc(fmt(closed, 'money', CUR))} closed so far</small></div></div>
       <h4>Every step</h4>${kv((re.steps || []).filter(s => s.short !== 'REV').map(s => [named(s.short, s.name), s.short === 'ACV' ? fmt(live.ACV, 'money', CUR) : fmt(s.used, s.short === 'R' ? null : 'pct', CUR) + (s.projected ? ' (benchmark)' : '')]))}`);
   }
@@ -1098,7 +1471,7 @@
     const { P } = ctx();
     const icps = (P.icps || []).map(i => `<details class="icp"><summary>${onChip({ on: i.active })}<b>${esc(i.name)}</b><small>fit ${esc(i.min_score)}+ · ${i.titles.length} titles</small></summary><dl class="crit"><dt>Seniority</dt><dd>${tags(i.seniority)}</dd><dt>Functions</dt><dd>${tags(i.functions)}</dd><dt>Company size</dt><dd>${tags(i.sizes)}</dd><dt>Countries</dt><dd>${tags(i.geos)}</dd><dt>Industries</dt><dd>${tags(i.industries, 10)}</dd><dt>Titles</dt><dd>${tags(i.titles, 14)}</dd><dt>Headline words</dt><dd>${tags(i.keywords)}</dd><dt>Keep out</dt><dd>${tags(i.exclude)}</dd></dl></details>`).join('');
     const lists = (P.lists || []).map(l => `<tr><td class="wr">${esc(l.name)}<small>${esc(l.label)}</small></td><td>${full(l.count)}</td><td>${esc(dshort(l.created))}</td></tr>`).join('');
-    drawer(head(x) + `<h4>Target personas</h4><div class="icps">${icps}</div><p class="sm">The ${(P.lists || []).length} prospect lists built from these personas have their own node: <a href="#" data-open="pr_lists">Prospect lists</a>.</p>`);
+    drawer(head(x) + `<h4>Target personas</h4><div class="icps">${icps}</div><p class="sm">How many prospects on the master list fit each persona: <a href="#" data-open="pr_lists">Prospect list</a>.</p>`);
   }
   let LFILT = 'all', LCH = 'all';
   function detailLists(x) {
@@ -1116,8 +1489,8 @@
   }
   function detailContent(x) {
     const { C } = ctx(); const ct = C.content || {}, tr = ct.traffic || {}; const pubs = (C.channels && C.channels.list) || [];
-    drawer(head(x) + versionsFull(x) + `<h4>Last 90 days</h4>${kv([['Posts made', full((ct.totals || {}).posts)], ['Published', full((ct.totals || {}).published)], ['Failed', full((ct.totals || {}).failed)], ['Impressions', full((ct.totals || {}).impressions)], ['Engagements', full((ct.totals || {}).engagements)], ['Engagement rate', (ct.totals || {}).rate || '·'], ['Visits to our pages', full(tr.visits)], ['Link clicks', full(tr.clicks)], ['Sign-ups', full(tr.signups)]])}
-      <h4>By network</h4>${kv((ct.networks || []).map(n => [n.network, `${n.posts} posts · ${n.impressions == null ? 'impressions not configured' : full(n.impressions) + ' impressions'}${n.rate ? ' · ' + n.rate : ''}`, n.impressions == null ? 'below' : null]))}
+    drawer(head(x) + versionsFull(x) + `<h4>Last 90 days</h4>${kv([['Posts made', full((ct.totals || {}).posts)], ['Published', full((ct.totals || {}).published)], ['Failed', full((ct.totals || {}).failed)], ['Taken down on the network since (not counted)', full((ct.totals || {}).removed || 0)], ['Impressions', full((ct.totals || {}).impressions)], ['Engagements', full((ct.totals || {}).engagements)], ['Engagement rate', (ct.totals || {}).rate || '0%'], ['Visits to our pages', full(tr.visits)], ['Link clicks', full(tr.clicks)], ['Sign-ups', full(tr.signups)]])}
+      <h4>By network</h4>${kv((ct.networks || []).map(n => [n.network, `${n.posts} posts · ${full(n.impressions || 0)} impressions${n.rate ? ' · ' + n.rate : ''}`, null]))}
       <h4>By account</h4>${kv((ct.profiles || []).map(p => [`${p.network}: ${person(p.name)}`, `${p.posts} posts${p.impressions != null ? ' · ' + full(p.impressions) + ' impressions' : ''}${p.note ? ' · ' + p.note : ''}`]))}
       <h4>Where the traffic went</h4>${kv((tr.links || []).map(l => [l.to, `${full(l.clicks)} clicks from ${l.network}`]))}${linksBlock(x)}
       ${pubs.some(p => /adi suja/i.test(p.name)) ? '<p class="mu sm">Some social profiles still show the name "Adi Suja". Rename them to Adithya Murali on the network.</p>' : ''}`);
@@ -1126,7 +1499,7 @@
     const x = TILES['ln_' + id]; const l = ctx().L[id];
     const steps = l.steps.map((s, i) => `<details class="stp ${s.state === 'done' ? 'ok' : 'no'}"${i < 2 ? ' open' : ''}><summary><i></i><b>${i + 1}. ${esc(s.title)}</b><small>${esc(s.sub || '')}</small></summary>
       ${(s.kpis || []).length ? kv(s.kpis.map(k => [k[1], fmt(k[0], k[2]), k[3] ? verdictOf(k[0], k[3]) : null])) : ''}${s.why ? `<p class="sw2">${esc(s.why)}</p>` : ''}${(s.branches || []).length ? li(s.branches.map(b => ({ name: `${b.title}: ${full(b.n)}`, state: b.state, note: b.note }))) : ''}${(s.list || []).length ? li(s.list.slice(0, 60)) : ''}</details>`).join('');
-    const camp = list.length ? `<h4>Campaigns (${list.length})</h4><div class="cp-scroll"><table class="cp-tbl"><thead><tr><th>State</th><th>Campaign</th><th>Sent</th><th>Yes</th><th>Registrations</th><th>Starts</th></tr></thead><tbody>${list.map(c => `<tr><td>${onChip(c)}</td><td class="wr">${esc(c.name)}<small>${esc(c.state_words)}${c.event ? ' · "' + esc(c.event) + '"' : ''}${c.utm ? ' · utm_content=' + esc(c.utm) : ''}${c.landing ? ' · ' + esc(shortUrl(c.landing)) : ''}</small></td><td>${c.sent == null ? '·' : full(c.sent)}${c.queued ? `<small>${full(c.queued)} queued</small>` : ''}</td><td>${c.yes != null ? full((c.yes || 0) + (c.maybe || 0)) : full(c.replied)}</td><td>${c.reg == null ? '·' : full(c.reg)}</td><td>${esc(dshort(c.scheduledAt || c.created || c.last))}</td></tr>`).join('')}</tbody></table></div>` : '';
+    const camp = list.length ? `<h4>Campaigns (${list.length})</h4><div class="cp-scroll"><table class="cp-tbl"><thead><tr><th>State</th><th>Campaign</th><th>Sent</th><th>Yes</th><th>Registrations</th><th>Starts</th></tr></thead><tbody>${list.map(c => `<tr><td>${onChip(c)}</td><td class="wr">${esc(c.name)}<small>${esc(c.state_words)}${c.event ? ' · "' + esc(c.event) + '"' : ''}${c.utm ? ' · utm_content=' + esc(c.utm) : ''}${c.landing ? ' · ' + esc(shortUrl(c.landing)) : ''}</small></td><td>${c.sent == null ? '0' : full(c.sent)}${c.queued ? `<small>${full(c.queued)} queued</small>` : ''}</td><td>${c.yes != null ? full((c.yes || 0) + (c.maybe || 0)) : full(c.replied)}</td><td>${c.reg == null ? '0' : full(c.reg)}</td><td>${esc(dshort(c.scheduledAt || c.created || c.last))}</td></tr>`).join('')}</tbody></table></div>` : '';
     drawer(head(x || { title: l.title, logo: 'unknown', state: 'todo' }, l.link ? 'Link: ' + l.link : '') + `${x ? linksBlock(x) + versionsFull(x) : ''}<h4>The flow, step by step</h4>${steps}${camp}`);
   }
   function detailHost(host) {
@@ -1136,7 +1509,7 @@
     drawer(head(x, 'https://' + host) + `${linksBlock(x)}<h4>Visits by people (Tantra tracking)</h4>${kv(Object.entries(h.ev).map(([k, v]) => [k.replace(/_/g, ' '), full(v)]))}
       <h4>Google Analytics 4 ${esc(an.ga_id || '')}</h4>${ga.all ? kv([['Sessions since 1 Nov', full(ga.all.sessions)], ['Users', full(ga.all.activeUsers)], ['Page views', full(ga.all.screenPageViews)], ['Engagement rate', pct(ga.all.engagementRate)], ['Average session', fmt(ga.all.averageSessionDuration, 'sec')], ['Key events', full(ga.all.keyEvents)], ['Sessions in the last 7 days', full((ga.week || {}).sessions)], ...((ga.sources || []).map(s => [`Sessions from ${s.source}`, full(s.sessions)]))]) : `<p class="mu sm">${esc(an.ga_error || 'Tag live since 5 Dec; numbers appear as visits come in.')}</p>`}
       <h4>Microsoft Clarity ${esc(an.clarity_id || '')}</h4>${cl ? kv([['Sessions (last 3 days)', full(cl.sessions)], ['Bot sessions left out', full(cl.bot_sessions)], ['Users', full(cl.users)], ['Average scroll depth', Math.round(cl.scroll_depth || 0) + '%'], ['Active time', fmt(cl.active_time, 'sec')], ['Sessions with rage clicks', pct((cl.rage_click_pct || 0) / 100)], ['Sessions with dead clicks', pct((cl.dead_click_pct || 0) / 100)], ['Sessions that bounced back fast', pct((cl.quick_back_pct || 0) / 100)], ['Read at', dshort(an.clarity_at)]]) + `<p class="sm"><a href="https://clarity.microsoft.com/projects/view/${esc(an.clarity_id)}/heatmaps" target="_blank" rel="noopener">Open the heatmaps and recordings</a></p>` : `<p class="mu sm">${esc(an.clarity_error || 'Recording since 5 Dec; numbers appear as visits come in.')}</p>`}
-      <h4>Raw page loads (Cloudflare)</h4>${kv([['HTML page loads, including link scanners and previews', cf ? full(cf.views) : NC], ['Visits by Cloudflare\'s count (sampled)', cf ? full(cf.visits) : NC]])}
+      <h4>Raw page loads (Cloudflare)</h4>${kv([['HTML page loads, including link scanners and previews', full(cf ? cf.views : 0)], ['Visits by Cloudflare\'s count (sampled)', full(cf ? cf.visits : 0)]])}
       <h4>Landing visits by source</h4>${kv(Object.entries(h.src).sort((a, b) => b[1] - a[1]).map(([s, n]) => [s, full(n)]))}
       ${versionsFull(x)}
       <h4>Tags on the page</h4>${kv([['Tantra tracking (t.js)', g.tantra ? 'on' : 'not found', g.tantra ? 'above' : 'below'], ['Google Analytics 4', g.ga4 || 'not installed', g.ga4 ? 'above' : 'below'], ['Microsoft Clarity', g.clarity || 'not installed', g.clarity ? 'above' : 'below']])}`);
@@ -1149,8 +1522,8 @@
   // ---------------------------------------------------------------- the WebinarJam room: pick the webinar, see every session, watch minutes
   const CRM_INT = 'https://usetantra.com/funnels/pf_9e439686a47f4938917a?tab=integrations&connect=WebinarJam';
   let WJW = null, WJBUSY = false, WJMSG = '', SFILT = 'held';
-  const dday = d => d ? new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '·';
-  const dtime = d => d ? new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '·';
+  const dday = d => d ? new Date(d).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date';
+  const dtime = d => d ? new Date(d).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No date';
   async function loadWebinars(force) {
     if ((WJW && !force) || WJBUSY) return; WJBUSY = true;
     try { const r = await fetch('/api/control/room/webinars', { credentials: 'same-origin' }); const j = await r.json(); WJW = r.ok ? (j.webinars || []) : { error: j.error || j._err || 'WebinarJam did not answer' }; }
@@ -1165,13 +1538,13 @@
     const up = cur ? (cur.sessions || []).filter(s => s.starts_at) : [];
     const shown = all.filter(s => SFILT === 'all' ? true : SFILT === 'next' ? s.next : !s.next);
     const flt = ['held', 'next', 'all'].map(k => `<button type="button" class="sb${SFILT === k ? ' on' : ''}" data-sfilt="${k}" aria-pressed="${SFILT === k}">${{ held: 'Held', next: 'Upcoming', all: 'All' }[k]} (${all.filter(s => k === 'all' ? true : k === 'next' ? s.next : !s.next).length})</button>`).join('');
-    const rows = shown.map(s => `<tr${s.next ? ' class="nx"' : ''}><td class="wr"><b>${esc(dday(s.date))}</b>${s.next ? '<small>next session</small>' : ''}</td><td>${full(s.registered)}</td><td>${s.next ? '·' : full(s.attended)}</td><td>${s.show_up == null ? '·' : pct(s.show_up)}</td><td>${s.next ? '·' : full(s.left_early)}</td><td>${full(s.replay)}</td><td>${full(s.calls_booked)}</td><td>${s.source === 'webinarjam' ? 'WebinarJam' : 'CRM'}</td></tr>`).join('');
+    const rows = shown.map(s => `<tr${s.next ? ' class="nx"' : ''}><td class="wr"><b>${esc(dday(s.date))}</b>${s.next ? '<small>next session</small>' : ''}</td><td>${full(s.registered)}</td><td>${s.next ? 'Upcoming' : full(s.attended)}</td><td>${s.show_up == null ? '0%' : pct(s.show_up)}</td><td>${s.next ? 'Upcoming' : full(s.left_early)}</td><td>${full(s.replay)}</td><td>${full(s.calls_booked)}</td><td>${s.source === 'webinarjam' ? 'WebinarJam' : 'CRM'}</td></tr>`).join('');
     const st = rm.live_error === 'key_refused' ? 'WebinarJam refused the saved key' : WJW && WJW.error ? WJW.error : '';
     drawer(head(x) + `<div class="rmx">
       <h4>Webinar this funnel runs on</h4>${rm.api_key_saved ? `<div class="rmx-p">${sel}<button type="button" class="sb" id="wjrel"${WJBUSY ? ' disabled' : ''}>${WJBUSY ? 'Loading…' : 'Reload list'}</button></div>` : `<p class="sm">WebinarJam is not connected. Save its API key on <a href="${CRM_INT}" target="_blank" rel="noopener">the funnel's Integrations tab in the CRM</a> (WebinarJam: your name at the top right, Advanced, API), then come back here.</p>`}
       ${WJMSG ? `<p class="rmx-m">${esc(WJMSG)}</p>` : ''}${st ? `<p class="rmx-m no">${esc(st)}</p>` : ''}
       ${up.length ? `<h4>Upcoming sessions in WebinarJam (${up.length})</h4><div class="rmx-up">${up.slice(0, 8).map(s => `<span class="tg2">${esc(dtime(s.starts_at))}</span>`).join('')}</div>` : ''}
-      ${AT ? `<h4>Live attendance from WebinarJam, every session</h4>${boxes([['Registered in WebinarJam', full(AT.registered)], ['Attended live', full(AT.attended)], ['Show-up rate', pct(AT.registered ? AT.attended / AT.registered : null)], ['Watched the replay', full(AT.replay)], ['Missed it', full(AT.missed)], ['Average watch time', AT.avg_min == null ? '·' : AT.avg_min + ' min'], ['Median watch time', AT.median_min == null ? '·' : AT.median_min + ' min'], ['Attendees with a watch time', full(AT.with_minutes)]])}
+      ${AT ? `<h4>Live attendance from WebinarJam, every session</h4>${boxes([['Registered in WebinarJam', full(AT.registered)], ['Attended live', full(AT.attended)], ['Show-up rate', pct(AT.registered ? AT.attended / AT.registered : null)], ['Watched the replay', full(AT.replay)], ['Missed it', full(AT.missed)], ['Average watch time', AT.avg_min == null ? '0 min' : AT.avg_min + ' min'], ['Median watch time', AT.median_min == null ? '0 min' : AT.median_min + ' min'], ['Attendees with a watch time', full(AT.with_minutes)]])}
         <div class="rmx-bands">${AT.bands.map(([l, n]) => `<div><span>${esc(l)}</span><i style="--w:${AT.with_minutes ? Math.round(n / AT.with_minutes * 100) : 0}%"></i><b>${full(n)}</b></div>`).join('')}</div>` : M.model.attendance && M.model.attendance.error ? `<p class="mu sm">Attendance read: ${esc(M.model.attendance.error)}</p>` : ''}
       ${all.length ? `<h4>Every session</h4><div class="segs" role="group" aria-label="Which sessions">${flt}</div><div class="cp-scroll"><table class="cp-tbl"><thead><tr><th>Session</th><th>Registered</th><th>Live</th><th>Show-up</th><th>Left early</th><th>Replay</th><th>Calls</th><th>From</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="mu">No sessions here</td></tr>'}</tbody></table></div>` : ''}</div>`);
     if (keep) $('#drawer').scrollTop = 0;
@@ -1197,7 +1570,7 @@
     const s = ctx().KS[key]; if (!s) return;
     drawer(`<div class="dh">${logo('tantra', 'mid')}<h3>${esc(s.title)}</h3></div>${s.metric ? `<div class="cp-why">${typeof s.metric === 'object' ? boxes([[`${s.metric.name} (${s.metric.short}), the stage's headline KPI`, fmt(s.metric.value, s.metric.unit === 'rate' ? 'pct' : s.metric.unit === 'money' ? 'money' : null), s.metric.verdict]]) + `<small>${esc(s.metric.source || '')}</small>` : `<code>${esc(s.metric)}</code>`}${(s.lines || []).map(l => `<div>${esc(typeof l === 'string' ? l : (l.result ? l.result + ' = ' + l.formula : l.text || ''))}</div>`).join('')}</div>` : ''}
       <h4>Every KPI of this stage (${s.terms.length})</h4><div class="cp-scroll"><table class="cp-tbl"><thead><tr><th>KPI</th><th>Value</th><th>Benchmark</th><th>Verdict</th></tr></thead><tbody>${s.terms.map(t => `<tr><td class="wr"><b>${esc(t.name)}</b> (${esc(t.short)})<small>${esc(t.source || '')}</small></td><td>${esc(fmt(t.value, t.unit === 'rate' ? 'pct' : t.unit === 'money' ? 'money' : null))}</td><td class="wr">${esc(benchTxt(t.bench))}</td><td>${chip(t.verdict)}</td></tr>`).join('')}</tbody></table></div>
-      ${(s.boxes || []).length ? `<h4>Measurement boxes</h4>${li(s.boxes.map(b => ({ name: b.title, state: b.wired ? 'done' : 'todo', note: (b.metrics || []).map(m => `${m.label}: ${m.value == null ? NC : m.value}`).join(' · ') + (b.reason ? ' · ' + b.reason : '') })))}` : ''}${ONE() ? '<p class="mu sm">These come from the CRM for all webinars together.</p>' : ''}`);
+      ${(s.boxes || []).length ? `<h4>Measurement boxes</h4>${li(s.boxes.map(b => ({ name: b.title, state: b.wired ? 'done' : 'todo', note: (b.metrics || []).map(m => `${m.label}: ${m.value == null ? 0 : m.value}`).join(' · ') + (b.reason ? ' · ' + b.reason : '') })))}` : ''}${ONE() ? '<p class="mu sm">These come from the CRM for all webinars together.</p>' : ''}`);
   }
   function close() { $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); }
 
@@ -1207,11 +1580,17 @@
     el.classList.add('done'); const b = el.querySelector('.cpy-b'); if (b) b.textContent = 'Copied'; setTimeout(() => { el.classList.remove('done'); if (b) b.textContent = 'Copy'; }, 1400);
   }
   document.addEventListener('click', e => {
+    const cm = e.target.closest('[data-compose]'); if (cm) { e.preventDefault(); e.stopPropagation(); window.open(CRMD + encodeURIComponent(cm.dataset.compose) + '?compose=1', '_blank', 'noopener'); return; }
+    if (e.target.closest('.crmb a.cb-card')) { e.stopPropagation(); return; }
+    const km = e.target.closest('[data-kmore]'); if (km) { e.stopPropagation(); KMORE[km.dataset.kmore] = (KMORE[km.dataset.kmore] || 40) + 40; const el = $('#kbcols'); if (el) el.innerHTML = kanbanCols(); return; }
+    const cs = e.target.closest('[data-costs]'); if (cs) { e.stopPropagation(); return openCosts(); }
+    const cd = e.target.closest('[data-cdel]'); if (cd) { e.stopPropagation(); return saveCost({ key: cd.dataset.cdel, remove: true }); }
+    if (e.target.closest('.kbd, .cst-d, a.acx')) return;
     const cp = e.target.closest('.cpy'); if (cp) { e.preventDefault(); e.stopPropagation(); return copy(cp); }
     const oc = e.target.closest('.ofx-c'); if (oc) { const t = oc.dataset.copy; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => {}).finally(() => { oc.classList.add('done'); oc.textContent = 'Copied'; setTimeout(() => { oc.classList.remove('done'); oc.textContent = 'Copy link'; }, 1400); }); return; }
     const lf = e.target.closest('[data-lfilt]'); if (lf) { LFILT = lf.dataset.lfilt; return detailLists(TILES.pr_lists); }
     const lc = e.target.closest('[data-lch]'); if (lc) { LCH = lc.dataset.lch; return detailLists(TILES.pr_lists); }
-    const of = e.target.closest('[data-offer]'); if (of) { try { localStorage.setItem('cp-offer', of.dataset.offer); } catch (x) {} render(); return detailOffers(TILES.pl_pay); }
+    const of = e.target.closest('[data-offer]'); if (of) { try { localStorage.setItem('cp-offer', of.dataset.offer); } catch (x) {} render(); return detailOffers(TILES.pl_board); }
     const sf = e.target.closest('[data-sfilt]'); if (sf) { SFILT = sf.dataset.sfilt; return detailRoom(TILES.cv_att); }
     if (e.target.closest('#wjrel')) { WJW = null; return loadWebinars(true).then(() => detailRoom(TILES.cv_att)); }
     const gm = e.target.closest('.gm'); if (gm) { MODE = gm.dataset.gmode; for (const k in TMODE) delete TMODE[k]; try { localStorage.setItem('cp-view', MODE); } catch (x) {} return render(); }
@@ -1226,14 +1605,19 @@
     const t = e.target.closest('.tl'); if (t && !e.target.closest('#drawer')) return openTile(t.dataset.t);
     const op = e.target.closest('[data-open]'); if (op) { e.preventDefault(); return openTile(op.dataset.open); }
     const r = e.target.closest('.rb'); if (r) return openStage(r.dataset.stage);
-    const sh = e.target.closest('[data-sxh]'); if (sh && !e.target.closest('.rt, a')) { const k = sh.dataset.sxh; if (SHUT.has(k)) SHUT.delete(k); else SHUT.add(k); try { localStorage.setItem('cp-shut', JSON.stringify([...SHUT])); } catch (x) {}
+    const sh = e.target.closest('[data-sxh]'); if (sh && !e.target.closest('.rt, a')) { const k = sh.dataset.sxh; if (SHUT.has(k)) SHUT.delete(k); else SHUT.add(k); try { localStorage.setItem('cp-fold2', JSON.stringify([...SHUT])); } catch (x) {}
       const open = !SHUT.has(k); sh.classList.toggle('shut', !open); const b = sh.querySelector('.sx'); if (b) { b.setAttribute('aria-expanded', open); b.setAttribute('aria-label', `${open ? 'Collapse' : 'Expand'} this stage`); b.lastChild.textContent = open ? 'Collapse' : 'Expand'; }
-      const bd = document.querySelector(`.stb[data-stb="${CSS.escape(k)}"]`); if (bd) bd.classList.toggle('col', !open); return redraw(); }
+      const bd = document.querySelector(`.stb[data-stb="${CSS.escape(k)}"]`); if (bd) bd.classList.toggle('col', !open); goSignal(open ? k : null); return redraw(); }
+    const fa = e.target.closest('[data-fold]'); if (fa) { SHUT.clear(); if (fa.dataset.fold === 'all') ALLST.forEach(k => SHUT.add(k)); try { localStorage.setItem('cp-fold2', JSON.stringify([...SHUT])); } catch (x) {} return render(); }
+    const cmb = e.target.closest('#cmode'); if (cmb) { COMPACT = !COMPACT; try { localStorage.setItem('cp-compact', COMPACT ? '1' : '0'); } catch (x) {} return render(); }
     if (e.target.closest('#revm')) return openRevenue();
     if (e.target.closest('#alerts')) return drawer(`<h3>Alerts</h3>${li((M.model.alerts || []).map(x => ({ name: x.title, state: 'todo', note: (x.fix || '') + (x.url ? ' ' + x.url : '') })))}`);
     if (e.target.closest('#dx') || e.target.id === 'scrim') return close();
   });
   document.addEventListener('submit', async e => {
+    const cf = e.target.closest('.cfx'); if (cf) { e.preventDefault(); const fd = Object.fromEntries(new FormData(cf).entries()), b = cf.querySelector('[type=submit]'); if (b) { b.disabled = true; b.textContent = 'Saving…'; }
+      const body = cf.dataset.cost ? { key: cf.dataset.cost } : { label: (fd.label || '').trim(), at: fd.at }; if ('unit' in fd) body.unit = fd.unit.trim(); if ('monthly' in fd) body.monthly = fd.monthly.trim();
+      return saveCost(body); }
     const f = e.target.closest('.lkf'); if (!f) return; e.preventDefault();
     const id = f.dataset.for, fd = Object.fromEntries(new FormData(f).entries()), msg = f.querySelector('.lkf-m'), btn = f.querySelector('[type=submit]');
     const body = { channel: fd.channel }; if (fd.page_id) body.page_id = fd.page_id; else body.destination = (fd.destination || '').trim();
@@ -1247,6 +1631,10 @@
     } catch (err) { msg.className = 'lkf-m no'; msg.textContent = err.message; btn.disabled = false; }
   });
   document.addEventListener('change', e => { if (e.target.id === 'wjsel' && e.target.value) return pickWebinar(e.target.value); });
+  document.addEventListener('change', e => { const id = e.target.id;
+    if (id === 'kpl') { BPL = e.target.value; KOWN = ''; for (const k in KMORE) delete KMORE[k]; reboard(); } else if (id === 'kown') { KOWN = e.target.value; reboard(); }
+    else if (id === 'kout') { KOUT = e.target.value; reboard(); } else if (id === 'kgrp') { KF = e.target.value; reboard(); } });
+  let kt; document.addEventListener('input', e => { if (e.target.id === 'ksearch') { KQ = e.target.value; clearTimeout(kt); kt = setTimeout(() => { const el = $('#kbcols'); if (el) el.innerHTML = kanbanCols(); }, 150); } });
   document.addEventListener('change', e => { if (e.target.id === 'goal') { const v = +String(e.target.value).replace(/[^0-9.]/g, ''); if (v > 0) { try { localStorage.setItem('cp-goal', String(v)); } catch (x) {} render(); } } });
   let ht;
   document.addEventListener('mouseover', e => { if (e.target.closest('.cpy,.tpl')) { clearTimeout(ht); return hideTip(); } const t = e.target.closest('#grid .tl'); if (t && e.target.closest('.tl-h,.tl-logo')) { clearTimeout(ht); ht = setTimeout(() => showTip(t), 140); } else if (t) { clearTimeout(ht); hideTip(); } });
@@ -1262,7 +1650,7 @@
   $('#mode').addEventListener('click', () => { const d = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = d; try { localStorage.setItem('td-mode', d); } catch (x) {} requestAnimationFrame(draw); });
   $('#refresh').addEventListener('click', async () => {
     const b = $('#refresh'); b.disabled = true; b.textContent = 'Refreshing…';
-    try { M = await api('/api/control/refresh' + q(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); render(); } catch (err) { alert(err.message); }
+    try { M = await api('/api/control/refresh' + q(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }); render(); loadLeads(); loadBoards(); } catch (err) { alert(err.message); }
     b.disabled = false; b.textContent = 'Refresh';
   });
   let rt; const redraw = () => { clearTimeout(rt); rt = setTimeout(draw, 80); };
@@ -1273,6 +1661,7 @@
     sel.disabled = false;
   }
   $('#webinar').addEventListener('change', e => load(e.target.value));
+  loadLeads(); loadBoards();
   api('/api/control' + q()).then(b => { M = b; render(); if (document.fonts) document.fonts.ready.then(draw); setTimeout(draw, 600); })
     .catch(err => { $('#app').innerHTML = `<p class="cp-load">Could not load the Control Panel: ${esc(err.message)}</p>`; });
 })();

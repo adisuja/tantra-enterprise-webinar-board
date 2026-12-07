@@ -115,7 +115,7 @@ function report(title) {
   }
   const out = { kind: cmd, at: new Date().toISOString(), next_session: S.next.date, last_session: S.last?.date ?? null, counts, results };
   if (opt('--json')) fs.writeFileSync(opt('--json'), JSON.stringify(out, null, 2));
-  // The dashboard's database keeps every run, so dashboard.usetantra.com can show them (table cycle_checks).
+  // The dashboard's database keeps every run, so dashboard.jointantra.com can show them (table cycle_checks).
   try {
     d1(C.cloudflare.dashboard_db, 'CREATE TABLE IF NOT EXISTS cycle_checks (id INTEGER PRIMARY KEY AUTOINCREMENT, funnel TEXT, kind TEXT, at TEXT, session TEXT, passed INTEGER, warned INTEGER, failed INTEGER, report TEXT)');
     d1(C.cloudflare.dashboard_db, 'INSERT INTO cycle_checks (funnel, kind, at, session, passed, warned, failed, report) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -287,12 +287,11 @@ async function checkCrm() {
   });
 }
 async function checkDashboard() {
-  await guard('Dashboard', 'dashboard.usetantra.com data', () => {
-    // The live dashboard is v2: its built model sits in the models table of its own database (v1 snapshots stopped on 14 Nov).
-    const r = d1(C.cloudflare.dashboard_v2_db, 'SELECT generated_at, status FROM models WHERE funnel_id = ?', [C.dashboard_v2_funnel])[0];
-    if (!r) return fail('Dashboard', 'dashboard.usetantra.com data', 'no model built for the funnel');
+  await guard('Dashboard', 'dashboard.jointantra.com data', () => {
+    const r = d1(C.cloudflare.dashboard_db, 'SELECT generated_at, status FROM snapshots WHERE funnel = ?', [C.dashboard_funnel])[0];
+    if (!r) return fail('Dashboard', 'dashboard.jointantra.com data', 'no snapshot');
     const age = (Date.now() - Date.parse(r.generated_at)) / 36e5;
-    r.status !== 'ok' ? fail('Dashboard', 'dashboard.usetantra.com data', `last build ${r.status}`) : age > 26 ? warn('Dashboard', 'dashboard.usetantra.com data', `last rebuilt ${age.toFixed(0)} hours ago`) : pass('Dashboard', 'dashboard.usetantra.com data', `rebuilt ${r.generated_at.slice(0, 16)} UTC`);
+    r.status !== 'ok' ? fail('Dashboard', 'dashboard.jointantra.com data', `last build ${r.status}`) : age > 26 ? warn('Dashboard', 'dashboard.jointantra.com data', `last rebuilt ${age.toFixed(0)} hours ago`) : pass('Dashboard', 'dashboard.jointantra.com data', `rebuilt ${r.generated_at.slice(0, 16)} UTC`);
   });
   await guard('Funnel map', 'Funnel map is current', () => {
     const r = http('GET', C.funnel_map + 'data.js?cycle=' + Date.now(), { raw: true });
