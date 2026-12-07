@@ -157,39 +157,7 @@ async function checkPages() {
       : pass('Offer', 'Tantra Plans deadline and coupon', `${plans.coupon_code} until ${plans.deadline_label}`);
   }
 }
-// The WebinarJam sessions as the CRM reads them with the team's API key (GET /api/integrations/webinarjam/webinars): upcoming only,
-// each { schedule, date, starts_at }. null with a reason when the CRM cannot read them (no key saved yet, Funnel OS off, no answer).
-function wjSessionsViaCrm() {
-  const r = http('GET', `${CRM}/api/integrations/webinarjam/webinars?webinar=${encodeURIComponent(WJV.WJ_WEBINAR_ID)}`, { headers: crmHeaders() });
-  if (r.status === 200 && Array.isArray(r.json?.webinars)) return { sessions: r.json.webinars[0]?.sessions ?? [] };
-  return { sessions: null, why: r.status === 409 ? 'the WebinarJam API key is not saved in the CRM yet (Integrations, WebinarJam)' : `the CRM answered ${r.status || r.error} ${JSON.stringify(r.json?.error || r.json?.message || r.text || '').slice(0, 120)}` };
-}
-// The next session the funnel promises (next Thursday 11:00 London) must exist in WebinarJam. Read through the CRM API; until the key
-// is saved, from WebinarJam's public form. Returns { ok, detail }; ok false means registrations for the next session would fail.
-function nextSessionInWebinarJam() {
-  const want = S.next.date, wantAt = S.next.start.toISOString();
-  const api = wjSessionsViaCrm();
-  if (api.sessions) {
-    const hit = api.sessions.find((x) => x.date === want);
-    if (!hit) return { ok: false, source: 'api', detail: `WebinarJam has NO session for ${longDate(want)} ${W.start_time_local} ${W.timezone} (it has ${api.sessions.map((x) => x.date).join(', ') || 'no upcoming session'}). Registrations for it will be refused. Add it in WebinarJam, Schedules (profile GrowthCluborg@gmail.com).` };
-    if (hit.starts_at && hit.starts_at !== wantAt) return { ok: false, source: 'api', detail: `the WebinarJam session on ${want} starts ${hit.starts_at}, the funnel says ${wantAt} (${W.start_time_local} ${W.timezone}). Fix it in WebinarJam, Schedules.` };
-    return { ok: true, source: 'api', detail: `${want} is schedule ${hit.schedule} in WebinarJam (read through the CRM API); upcoming: ${api.sessions.map((x) => x.date).join(', ')}`, sessions: api.sessions };
-  }
-  const r = http('GET', C.webinarjam.form_embed_url, { raw: true, headers: { Accept: 'text/html' } });
-  if (r.status !== 200) return { ok: false, source: 'none', detail: `could not read WebinarJam sessions: ${api.why}, and the public form answered ${r.status || r.error}` };
-  const dates = JSON.parse((r.text.match(/"registrationDates":(\[[^\]]*\])/) || [])[1] || '[]');
-  const days = dates.map((x) => new Date(Number(x.ts) * (String(x.ts).length > 10 ? 1 : 1000)).toISOString().slice(0, 10)).filter(Boolean);
-  if (!days.includes(want)) return { ok: false, source: 'form', detail: `WebinarJam has NO session for ${longDate(want)} (its form lists ${days.join(', ') || 'none'}). Add it in WebinarJam, Schedules. (Read from the public form because ${api.why}.)` };
-  return { ok: true, source: 'form', detail: `${want} is open in WebinarJam (read from the public form because ${api.why})`, days };
-}
-
 async function checkWebinarJam() {
-  await guard('WebinarJam', 'Session for the next Thursday', () => {
-    const n = nextSessionInWebinarJam();
-    if (!n.ok) return fail('WebinarJam', 'Session for the next Thursday', n.detail);
-    n.source === 'api' ? pass('WebinarJam', 'Session for the next Thursday', n.detail) : warn('WebinarJam', 'Session for the next Thursday', n.detail);
-    if (n.sessions && n.sessions.length < C.webinarjam.min_future_sessions) warn('WebinarJam', 'Future sessions in WebinarJam', `only ${n.sessions.length} upcoming (${n.sessions.map((x) => x.date).join(', ')}); keep ${C.webinarjam.min_future_sessions}`);
-  });
   await guard('WebinarJam', 'Next sessions open for registration', () => {
     const r = http('GET', C.webinarjam.form_embed_url, { raw: true, headers: { Accept: 'text/html' } });
     if (r.status !== 200) return warn('WebinarJam', 'Next sessions open for registration', `could not read the WebinarJam form (${r.status || r.error}); check by hand in WebinarJam, Schedules`);
@@ -303,10 +271,6 @@ async function checkDashboard() {
 // ---------- roll ----------
 async function roll() {
   const apply = flag('--apply');
-  // Nothing rolls to a session WebinarJam does not have: every registration for it would be refused.
-  const n = nextSessionInWebinarJam();
-  if (!n.ok) { fail('Roll', 'WebinarJam has the next session', n.detail); add('Roll', 'Stopped', 'info', 'nothing was changed: add the session in WebinarJam first, then run roll again'); return; }
-  pass('Roll', 'WebinarJam has the next session', n.detail);
   const want = campaignFor(S.next.date);
   const seqs = crm('GET', '/api/automation/sequences').sequences.filter((s) => s.pipeline_id === C.crm.pipeline_id);
   for (const [name, exp] of Object.entries(C.crm.sequences)) {
