@@ -419,32 +419,36 @@ function drawBox(x, b, X, Y, W, H, k) { // one node box: value over label, and a
 }
 // big: the opened petal (title, status, 3 boxes, 1536 wide canvas). Small: a collapsed petal (3 boxes only, smaller canvas).
 function drawInfo(pt, big) {
-  const inf = infoOf(pt); if (!inf) return;
+  const inf = pt.inf || infoOf(pt); if (!inf) return;
   const key = JSON.stringify([inf.title, inf.sub, inf.main, inf.dark]) + innerWidth + 'x' + innerHeight + (big ? ':' + Math.round(view.t * 20) : '');
   const kk = big ? 'infoKeyL' : 'infoKeyS'; if (pt[kk] === key) return; pt[kk] = key;
   const cw = big ? ICW : pt.ri === 0 ? 1024 : 512, ch = Math.round(cw / ASPECT);
-  const CV = big ? (pt.ri === 0 ? 0.46 : 0.6) : (pt.ri === 0 ? 0.42 : 0.79), C = uvScreen(pt, 0.5, CV), U = uvScreen(pt, 0.6, CV), V = uvScreen(pt, 0.5, CV + 0.1);
+  const CV = big ? (pt.leaf ? 0.64 : pt.ri === 0 ? 0.46 : 0.6) : (pt.ri === 0 ? 0.42 : 0.79), C = uvScreen(pt, 0.5, CV), U = uvScreen(pt, 0.6, CV), V = uvScreen(pt, 0.5, CV + 0.1);
   // canvas to screen: +x along the petal's width, up the canvas toward the tip; invert it so the boxes are drawn in screen pixels, upright
   const m00 = (U[0] - C[0]) / (0.1 * cw), m10 = (U[1] - C[1]) / (0.1 * cw), m01 = (V[0] - C[0]) / (-0.1 * ch), m11 = (V[1] - C[1]) / (-0.1 * ch);
   const det = m00 * m11 - m01 * m10; if (!isFinite(det) || Math.abs(det) < 1e-9) return;
   const a = m11 / det, b = -m10 / det, c = -m01 / det, d = m00 / det;
-  const WF = big ? 0.74 : pt.ri === 0 ? 0.72 : 0.5, LF = big ? 0.6 : pt.ri === 0 ? 0.6 : 0.34; // collapsed outer petals print near the tip, the part the inner rings leave visible
+  const WF = big ? (pt.leaf ? 0.62 : 0.74) : pt.ri === 0 ? 0.72 : 0.5, LF = big ? (pt.leaf ? 0.5 : 0.6) : pt.ri === 0 ? 0.6 : 0.34; // collapsed outer petals print near the tip, the part the inner rings leave visible
   const wPx = Math.hypot(U[0] - C[0], U[1] - C[1]) * 10 * WF, lPx = Math.hypot(V[0] - C[0], V[1] - C[1]) * 10 * LF;
   const vertical = Math.abs(V[1] - C[1]) >= Math.abs(V[0] - C[0]);
   const maxW = vertical ? wPx : lPx, maxH = vertical ? lPx : wPx;
   const tex = big ? 'infoL' : 'infoS';
   const cv = pt[tex] ? pt[tex].image : Object.assign(document.createElement('canvas'), { width:cw, height:ch });
   const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cw, ch);
-  const boxes = inf.main, n = boxes.length, BW = 118, BH = boxes.some(o => o.q != null) ? 66 : 50, G = 8, head = big ? 46 : 0;
+  const boxes = inf.main, n = boxes.length, BW = 118, BH = boxes.some(o => o.q != null) ? 66 : 50, G = 8;
+  x.font = `700 21px ${FONT}`; const longT = big && x.measureText(inf.title).width > 250, head = big ? (longT ? 70 : 46) : 0;
   // pick the grid (a row of 3, or a column of 3) that prints the boxes biggest while staying inside the petal
   const lay = cols => { const rows = Math.ceil(n / cols), w0 = cols * BW + (cols - 1) * G, h0 = head + rows * BH + (rows - 1) * G; return { cols, w0, h0, k:Math.min(big ? 2.4 : 1.6, maxW / Math.max(w0, big ? 236 : 0), maxH / h0) }; };
-  const best = [lay(n), lay(1), lay(2)].sort((p, q) => q.k - p.k)[0], k = Math.max(0.25, best.k);
+  const best = [lay(n), lay(1), lay(2), lay(3)].filter(o => o.cols <= n).sort((p, q) => q.k - p.k)[0], k = Math.max(0.25, best.k);
   x.setTransform(a * k, b * k, c * k, d * k, cw / 2, ch * (1 - CV));
   let y = -best.h0 / 2;
   if (big) { const ink = inf.dark ? '#ffffff' : '#151a26', mute = inf.dark ? 'rgba(255,255,255,.85)' : '#5b6275', tw = Math.max(best.w0, 236);
     x.textAlign = 'center'; x.save(); if (inf.dark) { x.shadowColor = 'rgba(80,0,10,.35)'; x.shadowBlur = 6 / k; }
-    x.fillStyle = ink; x.font = `700 21px ${FONT}`; x.fillText(fitText(x, inf.title, tw), 0, y + 20);
-    x.fillStyle = mute; x.font = `500 12px ${FONT}`; x.fillText(fitText(x, inf.sub, tw), 0, y + 37); x.restore(); y += head; }
+    x.fillStyle = ink; x.font = `700 21px ${FONT}`;
+    const words = String(inf.title).split(' '); let l1 = '', i = 0; while (i < words.length && x.measureText((l1 ? l1 + ' ' : '') + words[i]).width <= tw) l1 += (l1 ? ' ' : '') + words[i++];
+    if (!l1) { l1 = fitText(x, inf.title, tw); i = words.length; }
+    x.fillText(l1, 0, y + 20); if (i < words.length) x.fillText(fitText(x, words.slice(i).join(' '), tw), 0, y + 44);
+    x.fillStyle = mute; x.font = `500 12px ${FONT}`; x.fillText(fitText(x, inf.sub, tw), 0, y + (i < words.length ? 61 : 37)); x.restore(); y += head; }
   boxes.forEach((o, i) => { const col = i % best.cols, row = Math.floor(i / best.cols); drawBox(x, o, -best.w0 / 2 + col * (BW + G), y + row * (BH + G), BW, BH, k); });
   if (!pt[tex]) { pt[tex] = new THREE.CanvasTexture(cv); pt[tex].colorSpace = THREE.SRGBColorSpace; pt[tex].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
   pt[tex].needsUpdate = true;
@@ -455,63 +459,50 @@ function drawCollapsed() {
   for (const r of rings) for (const pt of r.petals) { if (budget <= 0) return; if (pt.genS === decalGen || pt.open > 0.01) continue; pt.genS = decalGen; const was = pt.infoKeyS; drawInfo(pt, false); if (pt.infoKeyS !== was) budget--; }
 }
 
-// ---------- the fortune teller: every other metric unfolds out of the opened petal as paper squares ----------
-// Squares sit on a grid anchored at the petal's tip and pointing away from the flower's centre. Each square is folded over
-// the square it grew from (its parent in a breadth-first walk from the tip) and opens around their shared crease, like
-// unfolding a paper fortune teller. Click a square to jump to its block in the sidebar.
-const foldEl = $('#fold'); let foldFor = null, foldGrid = null;
-function buildFold(pt) {
-  const inf = infoOf(pt); foldFor = pt; foldEl.innerHTML = ''; foldGrid = null;
-  if (!inf || !inf.rest.length) { foldEl.hidden = true; return; }
-  const n = inf.rest.length;
-  foldGrid = { n }; foldEl.hidden = false; foldEl.style.setProperty('--fc', CHAKRAS[pt.ri][state.palette]);
-  foldEl.innerHTML = inf.rest.map(o => `<button type="button" class="sq ${o.none ? 'none' : ''}" ${o.block ? `data-block="${esc(o.block)}"` : ''} title="${esc([o.ctx, o.l].filter(Boolean).join(': '))}"><b>${esc(o.v)}</b><span>${esc(o.l)}</span>${o.q != null ? `<small class="${o.q >= 1 ? 'ok' : o.q >= 0.7 ? 'mid' : 'lo'}">${esc(o.of)}</small><i class="bar" style="--w:${Math.min(100, Math.round(o.q * 100))}%"></i>` : o.ctx ? `<em>${esc(o.ctx)}</em>` : ''}<s class="crease"></s></button>`).join('');
-  placeFold(true);
+// ---------- the fortune teller, in petals: the opened petal grows and petal-shaped leaves fan out behind it ----------
+// One leaf per block of the node (plus one for the node's other numbers). Each leaf is the same petal, hinged at the petal's
+// base and turned out in the petal's own plane, one after another, like a paper fortune teller opening; each carries that
+// block's metrics as boxes. Click a leaf to jump to its block in the sidebar.
+const LEAVES = [], LEAF_N = 6;
+function leafGroups(pt) {
+  if (pt.ri === 0) { const p = mulPetal(pt.i); if (!p) return [];
+    const ks = (p.kpis || []).map(k => kbox(k)), gs = [];
+    if (ks.length > 3) gs.push({ title:'More numbers', sub:p.name, main:ks.slice(3, 9), block:null, done:true });
+    for (const f of p.flaps || []) gs.push({ title:f.title, sub: f.done ? 'Lit' : (f.status || 'To do'), main:(f.kpis || []).slice(0, 6).map(k => kbox(k, f.key)), block:f.key, done:!!f.done });
+    return gs.filter(g => g.main.length).slice(0, LEAF_N); }
+  const inf = infoOf(pt); return inf && inf.rest.length ? [{ title:'Details', sub:inf.title, main:inf.rest, block:null, done:false }] : [];
 }
-function petalBox(pt) { // the opened petal's outline on screen
-  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-  for (const [u, v] of [[0.5, 0], [0.5, 1], [0.15, 0.35], [0.85, 0.35], [0.1, 0.55], [0.9, 0.55], [0.25, 0.8], [0.75, 0.8], [0.5, 0.5]]) { const [X, Y] = uvScreen(pt, u, v); x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y); }
-  return { x0, y0, x1, y1 };
+function leafFor(k) {
+  if (LEAVES[k]) return LEAVES[k];
+  const mat = petalMaterial(0xffffff), g = new THREE.Group(), mesh = new THREE.Mesh(rings[0].petals[0].mesh.geometry, mat);
+  mesh.castShadow = true; mesh.customDepthMaterial = depthMat; mat.depthTest = false; g.add(mesh); g.visible = false;
+  const lf = { k, g, mesh, mat, t:0, ri:0, i:-1, infoL:null, infoKeyL:'', inf:null, owner:null, leaf:true }; mesh.userData.pt = lf;
+  return (LEAVES[k] = lf);
 }
-function placeFold(first) {
-  const pt = foldFor; if (!pt || !foldGrid) return;
-  const n = foldGrid.n, G = 8, B = petalBox(pt), right = innerWidth - (view.side && innerWidth >= 860 ? sideW() : 0) - 12, top = topH + 10, bottom = innerHeight - 64;
-  if (first || !foldGrid.reg) {
-    // the four free regions around the petal; take the one that fits all squares at the largest size (never over the petal itself)
-    const regs = [{ k:'l', x0:12, x1:B.x0 - 12, y0:top, y1:bottom }, { k:'r', x0:B.x1 + 12, x1:right, y0:top, y1:bottom }, { k:'t', x0:12, x1:right, y0:top, y1:B.y0 - 12 }, { k:'b', x0:12, x1:right, y0:B.y1 + 12, y1:bottom }];
-    let best = null;
-    for (const r of regs) { const W = r.x1 - r.x0, H = r.y1 - r.y0; if (W < 80 || H < 80) continue;
-      for (let cols = 1; cols <= n; cols++) { const rows = Math.ceil(n / cols); const S = Math.min(132, (W - (cols - 1) * G) / cols, (H - (rows - 1) * G) / rows); if (!best || S > best.S) best = { ...r, cols, rows, S }; } }
-    if (!best) best = { k:'l', x0:12, x1:right, y0:top, y1:bottom, cols:Math.ceil(Math.sqrt(n)), rows:Math.ceil(n / Math.ceil(Math.sqrt(n))), S:80 };
-    best.S = Math.max(64, Math.floor(best.S)); foldGrid.reg = best; foldGrid.cols = best.cols; foldGrid.rows = best.rows;
-    foldEl.style.setProperty('--sq', best.S + 'px'); foldEl.style.gridTemplateColumns = `repeat(${best.cols}, var(--sq))`; foldEl.classList.toggle('tiny', best.S < 96);
+let leafOwner = null;
+function syncLeaves(dt) {
+  const op = openedPetal(), want = op && route.view === 'lotus' && op.openT === 1 ? op : null;
+  if (want !== leafOwner) { // fold the old fan away at once, then grow a new one on the opened petal
+    LEAVES.forEach(l => { l.g.visible = false; l.t = 0; if (l.g.parent) l.g.parent.remove(l.g); l.inf = null; l.infoKeyL = ''; });
+    leafOwner = want;
+    if (want) leafGroups(want).forEach((gr, k) => { const l = leafFor(k); l.inf = gr; l.ri = want.ri; l.owner = want; l.mesh.geometry = want.mesh.geometry; l.infoKeyL = '';
+      const c = rings[want.ri].c, u = l.mat.userData.u; u.uTint.value.set(c[state.palette]); u.uFill.value = gr.done ? 0.9 : 0.18; u.uFade.value = 0; u.uOcc.value = 0; u.uGlow.value = 0.05;
+      want.tiltG.add(l.g); l.g.visible = true; l.g.rotation.set(0, 0, 0); });
   }
-  const R = foldGrid.reg, S = R.S, cols = R.cols, rows = R.rows, gw = cols * S + (cols - 1) * G, gh = rows * S + (rows - 1) * G;
-  const tip = screenOf(pt, 1.02), mid = [(B.x0 + B.x1) / 2, (B.y0 + B.y1) / 2];
-  // hug the petal: the grid's edge next to the petal sits against it, centred on the petal along the other axis
-  let L = R.k === 'l' ? R.x1 - gw : R.k === 'r' ? R.x0 : mid[0] - gw / 2, T = R.k === 't' ? R.y1 - gh : R.k === 'b' ? R.y0 : mid[1] - gh / 2;
-  L = Math.max(R.x0, Math.min(R.x1 - gw, L)); T = Math.max(R.y0, Math.min(R.y1 - gh, T));
-  foldEl.style.left = L + 'px'; foldEl.style.top = T + 'px';
-  if (!first) return;
-  // breadth-first walk from the square nearest the tip: each square hinges on the edge it shares with its parent
-  const anchor = [Math.max(L, Math.min(L + gw, R.k === 'l' ? L + gw : R.k === 'r' ? L : tip[0])), Math.max(T, Math.min(T + gh, R.k === 't' ? T + gh : R.k === 'b' ? T : mid[1]))]; // the point the paper grows from
-  const cell = i => [i % cols, Math.floor(i / cols)], at = (c, r) => r * cols + c;
-  let start = 0, bd = 1e9; for (let i = 0; i < foldGrid.n; i++) { const [c, r] = cell(i); const d = Math.hypot(L + c * (S + G) + S / 2 - anchor[0], T + r * (S + G) + S / 2 - anchor[1]); if (d < bd) { bd = d; start = i; } }
-  const depth = new Array(foldGrid.n).fill(-1), from = []; depth[start] = 0; const q = [start];
-  while (q.length) { const i = q.shift(), [c, r] = cell(i); for (const [ec, er, side] of [[1, 0, 'l'], [-1, 0, 'r'], [0, 1, 't'], [0, -1, 'b']]) { const nc = c + ec, nr = r + er, j = at(nc, nr); if (nc < 0 || nc >= cols || nr < 0 || j >= foldGrid.n || depth[j] >= 0) continue; depth[j] = depth[i] + 1; from[j] = side; q.push(j); } }
-  const sx = anchor[0] - L, sy = anchor[1] - T;
-  [...foldEl.children].forEach((el, i) => {
-    el.dataset.h = i === start ? 'o' : from[i]; el.style.setProperty('--d', `${depth[i] * 110}ms`);
-    if (i === start) { const [c, r] = cell(i); el.style.transformOrigin = `${sx - c * (S + G)}px ${sy - r * (S + G)}px`; }
+  if (!leafOwner) return;
+  const o = leafOwner.open, n = LEAVES.filter(l => l.inf).length, step = leafOwner.ri === 0 ? 0.5 : 0.34;
+  LEAVES.forEach(l => { if (!l.inf) return;
+    // fan order: right, left, then further out on each side; the main petal stays on top of all of them
+    const side = l.k % 2 ? -1 : 1, ring = Math.floor(l.k / 2) + 1, target = side * ring * step * (n === 1 ? 1 : 1);
+    const go = o > 0.85 ? 1 : 0; l.t = approach(l.t, go, 5.5 - l.k * 0.45, dt);
+    const e = l.t * l.t * (3 - 2 * l.t), ek = Math.max(0, Math.min(1, (e - l.k * 0.06) / (1 - l.k * 0.06)));
+    l.g.rotation.y = target * ek; l.g.position.y = -0.012 * (l.k + 1);
+    const ms = leafOwner.mesh.scale, lsc = 0.98 - 0.02 * ring; l.mesh.scale.set(ms.x * lsc, ms.y * lsc, ms.z * lsc);
+    l.mesh.renderOrder = leafOwner.baseOrder - (leafOwner.baseOrder % 10) - 2 - l.k; l.mat.depthTest = false; l.mat.depthWrite = false; // leaves fan out behind: under the petal's own ring and the rings in front, over the rings behind
+    if (ek > 0.95) drawInfo(l, true);
+    const u = l.mat.userData.u; u.uInfo.value = l.infoL || blankTex; u.uInfoA.value = approach(u.uInfoA.value, ek > 0.95 && l.infoL ? 1 : 0, 7, dt);
   });
-  foldEl.classList.remove('open'); void foldEl.offsetWidth; requestAnimationFrame(() => foldEl.classList.add('open'));
 }
-function syncFold() { // called each frame: build when a petal has finished opening, follow it while the camera docks, fold away when it closes
-  const op = openedPetal(), want = op && route.view === 'lotus' && op.open > 0.9 && (view.t === view.target || foldFor === op) ? op : null;
-  if (want !== foldFor) { if (!want) { foldEl.classList.remove('open'); foldFor = null; clearTimeout(syncFold.t); syncFold.t = setTimeout(() => { if (!foldFor) { foldEl.hidden = true; foldEl.innerHTML = ''; } }, 420); } else buildFold(want); }
-  else if (foldFor) placeFold(false);
-}
-foldEl.addEventListener('click', e => { const b = e.target.closest('.sq[data-block]'); if (!b || !route.open) return; const sec = $(`#blk-${CSS.escape(b.dataset.block)}`); if (sec) sec.scrollIntoView({ behavior:'smooth', block:'start' }); });
 
 function screenOf(pt, along) { // a point along a petal's centre line, in page pixels
   const len = rings[pt.ri].c.len; tv.set(0, 0.2 * len * along ** 3 + 0.03, len * along); pt.mesh.localToWorld(tv); tv.project(camera);
@@ -549,7 +540,7 @@ let session = { saved:[], failed:[] }; // writes made since the page opened, for
 function go(next, opt = {}) {
   const was = route.open, wasView = route.view;
   route.view = next.view || route.view; route.open = next.open || null;
-  if (!sameOpen(was, route.open)) session = { saved:[], failed:[] };
+  if (!sameOpen(was, route.open)) { session = { saved:[], failed:[] }; WZ = {}; }
   document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === route.view));
   const paged = !!route.open || route.view !== 'lotus';
   view.target = paged ? 1 : 0; document.body.classList.toggle('paged', paged);
@@ -625,7 +616,8 @@ function renderPage(fromData, block, keepScroll) {
   const wasHidden = page.hidden; page.hidden = false;
   if (wasHidden) { void page.offsetWidth; page.classList.add('in'); }
   if (keepScroll || fromData) page.scrollTop = y; else page.scrollTop = 0;
-  if (block) { const sec = $(`#blk-${CSS.escape(block)}`); if (sec) sec.scrollIntoView({ block:'start' }); }
+  if (!(o && o.kind === 'petal')) page.classList.toggle('wizmode', !!(o && o.kind === 'ring' && view.side));
+  if (block) jumpBlock(block);
   if (focusName) { const f = pgmain.querySelector(`[name="${CSS.escape(focusName)}"]`); if (f) f.focus(); }
   watchSections();
 }
@@ -633,16 +625,58 @@ const eyebrow = (c, extra) => `<div class="eyebrow"><i style="background:${c[sta
 const segs = (n, of) => `<div class="segs">${Array.from({ length:of }, (_, k) => `<s class="${k < n ? 'on' : ''}"></s>`).join('')}</div>`;
 const kpiGrid = ks => ks.length ? `<div class="kpis">${ks.map(k => `<div class="kpi ${k.value == null ? 'none' : ''}"><span>${esc(k.label)}</span><b>${esc(fmt(k.value, k.unit))}</b>${benchTxt(k) ? `<small>${esc(benchTxt(k))}</small>` : ''}</div>`).join('')}</div>` : '';
 
+// ---------- the node setup, one question at a time: an animated progress bar on top, Back and Next below ----------
+let WZ = {}; // the current step per node, kept while the node stays open
+function wizSteps(p) { const st = []; (p.flaps || []).forEach((f, b) => { const n = f.fields.length; if (n) for (let j = 0; j < n; j++) st.push({ b, key:f.key, j, last:j === n - 1, done:f.done }); else st.push({ b, key:f.key, j:0, last:true, done:f.done }); }); return st; }
+const wizOn = () => view.side && route.open && route.open.kind === 'petal';
+let wzLast = 0;
+function wizBar(done, total, label, sub) {
+  const pct = total ? Math.round(done / total * 100) : 0, fill = $('#wzfill');
+  $('#wzstep').textContent = label; $('#wzpct').textContent = `${pct}%`; $('#wzsub').textContent = sub;
+  if (fill) { fill.style.transition = 'none'; fill.style.width = wzLast + '%'; void fill.offsetWidth; fill.style.transition = ''; fill.style.width = pct + '%'; wzLast = pct; }
+}
+function applyWizard() {
+  if (!wizOn()) return; const p = mulPetal(route.open.i); if (!p) return;
+  const st = wizSteps(p); if (!st.length) return; let i = WZ[p.key];
+  if (i == null || i >= st.length) { i = st.findIndex(x => !x.done); if (i < 0) i = 0; WZ[p.key] = i; }
+  const s = st[i], f = p.flaps[s.b];
+  page.classList.add('wizmode');
+  pgmain.querySelectorAll('section.blk').forEach(sec => { const on = sec.dataset.k === s.key; sec.hidden = !on; if (!on) return;
+    sec.classList.toggle('wz-first', s.j === 0); sec.classList.toggle('wz-last', s.last); sec.classList.toggle('wz-q', !!sec.querySelector('form.act > .fld'));
+    sec.querySelectorAll('form.act > .fld').forEach((el, j) => el.classList.toggle('wz-off', j !== s.j)); });
+  const doneN = st.filter((x, k) => x.done || k < i).length, inBlock = st.filter(x => x.key === s.key).length;
+  wizBar(doneN, st.length, `Step ${i + 1} of ${st.length}`, `${f.title}${inBlock > 1 ? `, question ${s.j + 1} of ${inBlock}` : ''}`);
+  pgmain.querySelectorAll('.wzchips button').forEach(b => { const k = b.dataset.jump; b.classList.toggle('cur', k === s.key); });
+  const form = pgmain.querySelector(`section.blk[data-k="${CSS.escape(s.key)}"] form.act`), canSave = s.last && form && form.dataset.action;
+  $('#wzback').disabled = i === 0;
+  $('#wznext').textContent = canSave ? 'Save and continue' : i === st.length - 1 ? 'Finish this node' : 'Next';
+  $('#wzskip').hidden = !canSave;
+  const q = pgmain.querySelector(`section.blk[data-k="${CSS.escape(s.key)}"] form.act > .fld:not(.wz-off) input, section.blk[data-k="${CSS.escape(s.key)}"] form.act > .fld:not(.wz-off) select, section.blk[data-k="${CSS.escape(s.key)}"] form.act > .fld:not(.wz-off) textarea`);
+  if (q && !q.readOnly && document.activeElement !== q && !wizOn.noFocus) requestAnimationFrame(() => q.focus({ preventScroll:true }));
+}
+function wizMove(d) {
+  const p = mulPetal(route.open.i), st = wizSteps(p), i = WZ[p.key] ?? 0, n = i + d;
+  if (n >= st.length) { const nx = nextOpen(); if (nx && !(nx.kind === 'petal' && nx.i === route.open.i)) return go({ view:route.view, open: nx.kind === 'petal' ? { kind:'petal', i:nx.i } : { kind:'ring', ri:nx.ri, task:nx.task } }, { block:nx.block || null }); return done(); }
+  WZ[p.key] = Math.max(0, n); page.scrollTop = 0; applyWizard();
+}
+function nextBlockStep(p, key) { const st = wizSteps(p), b = st.findIndex(x => x.key === key); const cur = st[b] ? st[b].b : -1; const i = st.findIndex(x => x.b > cur); return i < 0 ? st.length - 1 : i; }
+function jumpBlock(key, smooth) { // to a block: the wizard turns to its first question; elsewhere the page scrolls to it
+  if (wizOn()) { const p = mulPetal(route.open.i), i = wizSteps(p).findIndex(x => x.key === key); if (i >= 0) { WZ[p.key] = i; page.scrollTop = 0; applyWizard(); return; } }
+  const sec = $(`#blk-${CSS.escape(key)}`); if (sec) sec.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block:'start' });
+}
+const wizTop = chips => `<div class="wz" id="wz"><div class="wzt"><span id="wzstep"></span><b id="wzpct"></b></div><div class="wztrack"><s id="wzfill" style="width:${wzLast}%"></s></div><p id="wzsub"></p>${chips}</div>`;
+const wizNav = () => `<nav class="wznav"><button type="button" class="go alt" id="wzback">Back</button><button type="button" class="lnk" id="wzskip" hidden>Skip for now</button><button type="button" class="go" id="wznext">Next</button></nav>`;
 function petalPage(i) {
   const p = mulPetal(i), c = CHAKRAS[0]; tint(0);
-  pgmain.innerHTML = `<header class="ph">${eyebrow(c, 'Earth')}<h1>${esc(p.name)}</h1>
+  pgmain.innerHTML = `${wizTop(`<div class="wzchips">${p.flaps.map((f, k) => `<button type="button" data-jump="${esc(f.key)}" class="${f.done ? 'on' : ''}" title="${esc(f.title)}"><i>${f.done ? '✓' : k + 1}</i><span>${esc(f.title)}</span></button>`).join('')}</div>`)}<header class="ph">${eyebrow(c, 'Earth')}<h1>${esc(p.name)}</h1>
       <p class="lede">${esc(p.about || `${p.blocks} of 4 blocks set up. Each block you finish lights a quarter of the petal.`)}</p>${segs(p.blocks, 4)}${kpiGrid(p.kpis)}</header>
-    ${p.flaps.map((f, k) => blockHtml(p, f, k)).join('')}
+    ${p.flaps.map((f, k) => blockHtml(p, f, k)).join('')}${wizNav()}
     <footer class="pf"><button type="button" class="go big" data-done="1">Done, back to the lotus</button><a class="crm" href="${esc(state.model.crm)}" target="_blank" rel="noopener">Open the funnel in the CRM ↗</a></footer>`;
   pgside.innerHTML = `<div class="sidecard"><h4>${esc(p.short)} blocks</h4><ol class="bnav">${p.flaps.map((f, k) => `<li><button type="button" data-jump="${esc(f.key)}"><span class="ck ${f.done ? 'on' : ''}">${f.done ? '✓' : k + 1}</span>${esc(f.title)}</button></li>`).join('')}</ol>
     <div class="glowmeter"><span>Petal glow</span><b>${p.blocks * 25}%</b>${segs(p.blocks, 4)}</div>
     <button type="button" class="go big" data-done="1">Done</button>
     <p class="hint">Other engines: ${state.model.petals.map((q, k) => k === i ? '' : `<button type="button" class="lnk" data-petal="${k}">${esc(q.short)}</button>`).filter(Boolean).join(' · ')}</p></div>`;
+  page.classList.toggle('wizmode', wizOn()); applyWizard();
 }
 function blockHtml(p, f, k) {
   let h = `<section class="blk ${f.done ? 'is-done' : ''}" id="blk-${esc(f.key)}" data-k="${esc(f.key)}" data-title="${esc(f.title)}">
@@ -691,6 +725,7 @@ function fieldHtml(fd) {
 }
 
 function ringPage(ri, task) {
+  page.classList.remove('wizmode');
   const c = CHAKRAS[ri], ts = ringTasks(ri), nd = ts.filter(t => t.done).length; tint(ri);
   const TITLE = { sva:'Stage benchmarks', man:'Still to wire', ana:'Channel targets', vis:'Levers and experiments' }[c.key];
   pgmain.innerHTML = `<header class="ph">${eyebrow(c, c.element)}<h1>${esc(TITLE)}</h1><p class="lede">${c.petals} optimisation tasks. Each one moves a number in one of the four engines. This ring lights when all ${c.petals} are done.</p>${segs(nd, c.petals)}</header>
@@ -701,7 +736,15 @@ function ringPage(ri, task) {
     pgmain.querySelector('.lede').insertAdjacentHTML('afterend', `<p class="locked"><b>Locked.</b> This ring opens when ${esc(CHAKRAS[ri - 1].name)} is lit. You can see every task now; its buttons switch on then.</p>`);
     pgmain.querySelectorAll('section.blk').forEach(b => b.classList.add('is-locked'));
   }
-  if (task != null) requestAnimationFrame(() => { const s = $(`#blk-t${task}`); if (s) s.scrollIntoView({ block:'start' }); });
+  if (view.side) { // one task at a time, the ring's progress on top, Back and Next walk the ring petal by petal
+    const k = task != null ? task : Math.max(0, ts.findIndex(t => !t.done));
+    pgmain.insertAdjacentHTML('afterbegin', wizTop(`<div class="wzdots">${ts.map((t, n) => `<button type="button" class="${t.done ? 'on' : ''} ${n === k ? 'cur' : ''}" data-task="${n}" title="${esc(t.title)}"></button>`).join('')}</div>`));
+    pgmain.querySelector('footer.pf').insertAdjacentHTML('beforebegin', wizNav());
+    pgmain.querySelectorAll('section.blk').forEach(sec => { sec.hidden = sec.id !== `blk-t${k}`; sec.classList.add('wz-first', 'wz-last', 'wz-task'); });
+    page.classList.add('wizmode');
+    wizBar(nd, ts.length, `Task ${k + 1} of ${ts.length}`, `${nd} of ${ts.length} done in ${c.name}`);
+    $('#wzback').disabled = k === 0; $('#wznext').textContent = k === ts.length - 1 ? 'Finish this ring' : 'Next task'; $('#wzback').dataset.task = k - 1; $('#wznext').dataset.task = k + 1;
+  } else if (task != null) requestAnimationFrame(() => { const s = $(`#blk-t${task}`); if (s) s.scrollIntoView({ block:'start' }); });
 }
 function taskHtml(t, k) {
   const eng = state.model.petals.find(p => p.key === t.engine), ei = state.model.petals.indexOf(eng);
@@ -750,7 +793,16 @@ let saveCount = 0;
 page.addEventListener('click', e => {
   if (e.target.closest('[data-done]')) return done();
   const v = e.target.closest('[data-v]'); if (v && !v.closest('#views')) return go({ view:v.dataset.v, open:null });
-  const j = e.target.closest('[data-jump]'); if (j) { const s = $(`#blk-${CSS.escape(j.dataset.jump)}`); if (s) s.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+  const j = e.target.closest('[data-jump]'); if (j) { jumpBlock(j.dataset.jump, true); return; }
+  if (e.target.closest('#wzskip')) return wizMove(1);
+  const wn = e.target.closest('#wznext, #wzback, .wzdots [data-task]');
+  if (wn) { const o = route.open;
+    if (o && o.kind === 'ring') { const t = +wn.dataset.task, n = CHAKRAS[o.ri].petals; if (t >= n) return done(); if (t >= 0) go({ view:route.view, open:{ kind:'ring', ri:o.ri, task:t } }); return; }
+    if (wn.id === 'wzback') return wizMove(-1);
+    const sec = pgmain.querySelector('section.blk:not([hidden])'), form = sec && sec.querySelector('form.act'), cur = form && form.querySelector('.fld:not(.wz-off) input, .fld:not(.wz-off) select, .fld:not(.wz-off) textarea');
+    if (cur && !cur.checkValidity()) { cur.reportValidity(); return; }
+    if (sec && sec.classList.contains('wz-last') && form && form.dataset.action) { const nb = $('#wznext'); nb.disabled = true; nb.classList.add('busy'); nb.textContent = 'Saving'; setTimeout(() => { if (nb.isConnected && nb.classList.contains('busy')) { nb.disabled = false; nb.classList.remove('busy'); applyWizard(); } }, 8000); return form.requestSubmit(); }
+    return wizMove(1); }
   const pp = e.target.closest('[data-petal]'); if (pp && pp.dataset.petal !== '' && !pp.matches('form')) return go({ view:route.view, open:{ kind:'petal', i:+pp.dataset.petal } }, { block: pp.dataset.block || null });
   const bx = e.target.closest('[data-box]'); if (bx) return act('box_switch', { box:bx.dataset.box, on:bx.dataset.on === '1' }, bx, bx.closest('.item').querySelector('b').textContent);
   const cp = e.target.closest('[data-camp]'); if (cp) return act('campaign_switch', { key:cp.dataset.camp, on:cp.dataset.on === '1' }, cp, cp.closest('.item').querySelector('b').textContent);
@@ -797,7 +849,7 @@ function autoNext(o, before) {
   const nm = next.kind === 'petal' ? mulPetal(next.i).name : ringTasks(next.ri)[next.task].title;
   note(next.kind === 'petal' && next.i === o.i ? msg : `${msg} Opening ${esc(nm)} next.`);
   setTimeout(() => { if (!sameOpen(o, route.open)) return; // the person moved on themselves
-    if (next.kind === 'petal' && next.i === o.i) { const sec = $(`#blk-${CSS.escape(next.block)}`); if (sec) sec.scrollIntoView({ behavior:'smooth', block:'start' }); return; }
+    if (next.kind === 'petal' && next.i === o.i) { jumpBlock(next.block, true); return; }
     go({ view:route.view, open: next.kind === 'petal' ? { kind:'petal', i:next.i } : { kind:'ring', ri:next.ri, task:next.task } }, { block: next.block || null });
   }, 1400);
 }
@@ -815,10 +867,12 @@ async function act(action, args, btn, what) {
     if (box) box.classList.remove('dirty');
     if (o && o.kind === 'petal') { rings[0].petals[o.i].pulse = 1; }
     const before = progressOf(o);
+    if (o && o.kind === 'petal' && wizOn() && box && box.matches('form.act')) { const p = mulPetal(o.i); WZ[p.key] = nextBlockStep(p, box.dataset.block); }
     await loadModel(true);
     autoNext(o, before);
   } else {
     const msg = j.error || 'The CRM refused that change';
+    const nb = $('#wznext'); if (nb && nb.classList.contains('busy')) { nb.disabled = false; nb.classList.remove('busy'); applyWizard(); }
     session.failed.push(msg);
     const html = `${esc(msg)}${j.crm ? ` <a href="${esc(j.crm)}" target="_blank" rel="noopener">Confirm it in the CRM ↗</a>` : ''}`;
     if (rk) resMsg[rk] = { cls:'err', html };
@@ -864,17 +918,19 @@ const alphaAt = uv => aData[(Math.min(AH - 1, Math.floor((1 - uv.y) * AH)) * AW 
 const allMeshes = rings.flatMap(r => r.petals.map(p => p.mesh));
 function pickAt(x, y) {
   mouse.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
-  for (const h of ray.intersectObjects(allMeshes, false)) { if (!h.uv || alphaAt(h.uv) < 0.5) continue; return h.object.userData.pt; }
+  const op = openedPetal(), live = LEAVES.filter(l => l.inf && l.t > 0.6).map(l => l.mesh);
+  for (const set of [op ? [op.mesh] : [], live, allMeshes]) for (const h of ray.intersectObjects(set, false)) { if (!h.uv || alphaAt(h.uv) < 0.5) continue; return h.object.userData.pt; }
   return null;
 }
-function hoverAt(e, el) { const p = pickAt(e.clientX, e.clientY); if (hover && hover !== p) hover.liftTarget = 0; hover = p; if (p) p.liftTarget = 1; el.style.cursor = p ? 'pointer' : 'default';
+function hoverAt(e, el) { let p = pickAt(e.clientX, e.clientY); if (p && p.leaf) { el.style.cursor = p.inf.block ? 'pointer' : 'default'; el.title = p.inf.title; if (hover) hover.liftTarget = 0; hover = null; return; } if (hover && hover !== p) hover.liftTarget = 0; hover = p; if (p) p.liftTarget = 1; el.style.cursor = p ? 'pointer' : 'default';
   el.title = p ? (p.ri === 0 ? (mulPetal(p.i) || {}).name || '' : `${CHAKRAS[p.ri].name}: ${(ringTasks(p.ri)[p.i] || {}).title || ''}`) : ''; }
 const unhover = () => { if (hover) hover.liftTarget = 0; hover = null; };
 for (const el of [canvas, $('#dock')]) {
   el.addEventListener('pointermove', e => hoverAt(e, el)); el.addEventListener('pointerleave', unhover);
   el.addEventListener('click', e => { const p = pickAt(e.clientX, e.clientY); if (!p || !state.model) { if (el.id === 'dock' && !p) done(); return; } clickPetal(p); });
 }
-function clickPetal(p) { if (p.ri === 0) go({ view:route.view, open:{ kind:'petal', i:p.i } }); else go({ view:route.view, open:{ kind:'ring', ri:p.ri, task:p.i } }); }
+function clickPetal(p) {
+  if (p.leaf) { if (p.inf && p.inf.block) jumpBlock(p.inf.block, true); return; } if (p.ri === 0) go({ view:route.view, open:{ kind:'petal', i:p.i } }); else go({ view:route.view, open:{ kind:'ring', ri:p.ri, task:p.i } }); }
 
 // ---------- camera: the lotus in the middle, or small in the floating dock at the top right ----------
 const EXTENT = Math.max(...CHAKRAS.map(c => c.r + c.len * Math.cos(D2R(c.tilt)))) * 1.04;
@@ -920,11 +976,12 @@ function frame(now) {
     u.uFill.value = pt.fill; u.uFade.value = Math.max(0, pt.fade - pt.blink * pt.fade);
     // the opened petal expands in place: it flattens toward the viewer, rises over its neighbours and grows (outer petals also widen to hold their numbers)
     const o = pt.open, eo = o * o * (3 - 2 * o);
-    pt.tiltG.rotation.x = -D2R((pt.baseTilt - pt.lift * 5 - pt.active * 2 - pt.blink * 2) * (1 - 0.72 * eo));
-    pt.arm.position.y = pt.baseY + pt.lift * 0.05 + pt.active * 0.02 + pt.blink * 0.02 + eo * (ri === 0 ? 0.55 : 0.75);
-    const sc = 1 + pt.active * 0.03 + pt.lift * 0.02 + eo * (ri === 0 ? 0.62 : 0.34);
-    pt.mesh.scale.set(sc * (1 + eo * (ri === 0 ? 0.08 : 0.55)), sc, sc);
-    pt.mesh.renderOrder = o > 0.01 ? 1000 : pt.baseOrder; pt.mat.depthTest = !(o > 0.35); pt.mesh.receiveShadow = !(o > 0.35); // the lifted petal lies over the whole flower
+    pt.tiltG.rotation.x = -D2R((pt.baseTilt - pt.lift * 5 - pt.active * 2 - pt.blink * 2) * (1 - 0.12 * eo)); // turns a little toward the viewer around its own base
+    pt.arm.position.y = pt.baseY + pt.lift * 0.05 + pt.active * 0.02 + pt.blink * 0.02; // the base never moves: the petal grows out of its own foundation point
+    const sc = 1 + pt.active * 0.03 + pt.lift * 0.02 + eo * (ri === 0 ? 0.19 : 0.19); // at most 1.75x the petal's area (checked on screen)
+    pt.mesh.scale.set(sc * (1 + eo * (ri === 0 ? 0 : 0.08)), sc, sc);
+    // the opened petal paints over its own ring and every ring behind it, and stays under the inner rings in front of it
+    pt.mesh.renderOrder = o > 0.01 ? pt.baseOrder - (pt.baseOrder % 10) + 9 : pt.baseOrder; pt.mat.depthTest = !(o > 0.35); pt.mat.depthWrite = !(o > 0.35); pt.mesh.receiveShadow = !(o > 0.35);
     if (o > 0.96 && pt.openT === 1) drawInfo(pt, true);
     // the collapsed boxes fade out while the petal opens, then the opened petal's larger boxes fade in (and back on close)
     const useL = pt.openT === 1 && o > 0.5;
@@ -932,7 +989,7 @@ function frame(now) {
     const tgt = pt.openT === 1 ? (o > 0.96 && pt.infoL ? 1 : 0) : (o < 0.05 && pt.infoS ? 1 - 0.45 * pt.fade : 0);
     u.uInfoA.value = approach(u.uInfoA.value, tgt, 7, dt);
   }));
-  drawCollapsed(); renderer.render(scene, camera); placeOverlay(); syncFold();
+  drawCollapsed(); syncLeaves(dt); renderer.render(scene, camera); placeOverlay();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -951,4 +1008,4 @@ function routeFromHash(H, fromHash) {
 }
 routeFromHash(H, true);
 addEventListener('popstate', () => { if (state.model) routeFromHash(new URLSearchParams(location.hash.slice(1)), true); });
-window.__lotus = { rings, state, CHAKRAS, pickAt, screenOf, go, done, route, view, clickPetal, activeRing, litBlocks, act, autoNext, progressOf, nextOpen };
+window.__lotus = { rings, state, CHAKRAS, pickAt, screenOf, go, done, route, view, clickPetal, activeRing, litBlocks, act, autoNext, progressOf, nextOpen, uvScreen };

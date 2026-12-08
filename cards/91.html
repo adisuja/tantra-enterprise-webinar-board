@@ -379,12 +379,24 @@ Slice 3: call funnel template (outreach to booked call to won) and custom stage 
 <h2>1. Chakra table</h2>
 <p>Petal counts, bija sounds, notes, Hz, elements, senses and colours follow the chakra table exactly (<code>tools/chakra-guard.mjs</code> fails on drift). Each petal is one node.</p>
 <h2>2. Petal click</h2>
-<p>The petal expands in place and the sidebar opens with the node's setup fields. Never a pop-up in the centre of the screen.</p>
+<ul>
+<li>The petal grows out of its own base. The base never moves and the petal never rises.</li>
+<li>Growth is subtle: at most 1.75x the petal's closed area on screen (checked by areatest: 1.53x to 1.61x today).</li>
+<li>It spreads over the petals behind it and never covers the inner rings or the petals before it.</li>
+<li>The focus is the sidebar. Never a pop-up in the centre of the screen.</li>
+</ul>
 <h2>3. Metrics on petals</h2>
 <ul>
 <li>Collapsed petals show their 3 main metrics as boxes styled like the Control Panel node boxes.</li>
-<li>The opened petal shows its title, status and the same 3 boxes larger. Every other metric unfolds out of the petal as paper squares (the fortune teller). The squares sit beside the petal and never cover it.</li>
+<li>The opened petal shows its title, status and the same 3 boxes larger. Every other metric sits on extra petal-shaped leaves that fan out behind the opened petal, from the same base (the fortune teller). Never boxes or cards scattered round the screen.</li>
 <li>Filling the sidebar lights the petal, and the next block or petal opens by itself.</li>
+</ul>
+<h2>3b. Sidebar setup is a wizard</h2>
+<ul>
+<li>One question at a time. Next moves on; the last question of a block reads "Save and continue" and saves that block to the CRM.</li>
+<li>An animated progress bar sits at the top: "Step i of N", the percent done and "{block}, question j of n", with one chip per block to jump.</li>
+<li>Outer ring petals show one task at a time, with dots for every task in the ring.</li>
+<li>Back, Skip for now and Next stay pinned at the bottom. Never one long scrolling form.</li>
 </ul>
 <h2>4. Layout</h2>
 <p>The lotus fills the screen. The stats strip and pills float over it, styled like the CRM map. The sidebar is at most 25% of the width.</p>
