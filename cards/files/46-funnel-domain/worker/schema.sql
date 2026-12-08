@@ -29,3 +29,11 @@ ALTER TABLE wj_events ADD COLUMN crm_attempts INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS wa_queue (id TEXT PRIMARY KEY, dedupe TEXT UNIQUE, email TEXT, phone TEXT, step TEXT, session_date TEXT, send_at TEXT, status TEXT, attempts INTEGER NOT NULL DEFAULT 0, error TEXT, msg_sid TEXT, created TEXT, sent_at TEXT);
 CREATE INDEX IF NOT EXISTS wa_queue_due ON wa_queue(status, send_at);
 CREATE TABLE IF NOT EXISTS wa_optout (phone TEXT PRIMARY KEY, ts TEXT);
+-- CRM handoff claims and join link tracking (added 2026-12-07): one send at a time per row, retried with backoff
+ALTER TABLE events ADD COLUMN crm_claim_at TEXT;
+ALTER TABLE events ADD COLUMN crm_join_sent INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE wj_events ADD COLUMN crm_claim_at TEXT;
+CREATE INDEX IF NOT EXISTS events_crm ON events(crm_status, ts);
+CREATE INDEX IF NOT EXISTS wj_events_crm ON wj_events(crm_status, ts);
+ALTER TABLE events ADD COLUMN crm_next_at TEXT;
+ALTER TABLE wj_events ADD COLUMN crm_next_at TEXT;

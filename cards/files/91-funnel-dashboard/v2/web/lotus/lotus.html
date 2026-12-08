@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Funnel lotus · Tantra</title>
+<link rel="icon" href="/lotus/logo.png">
+<link rel="stylesheet" href="/lotus/lotus.css?v=__BUILD__">
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div id="aura" aria-hidden="true"></div>
+<header class="top">
+  <a class="brand" href="/funnels"><img src="/lotus/logo.png" alt=""><b>Tantra</b><span>Funnel lotus</span></a>
+  <label class="pick"><span>Funnel</span><select id="funnel" aria-label="Which funnel"><option>Loading funnels</option></select></label>
+  <p id="status" class="status" role="status">Reading the funnel from the CRM</p>
+  <div class="tools">
+    <button id="lrefresh" class="pill" type="button" title="Read the funnel again from the CRM">Refresh</button>
+    <button id="sound" class="pill" type="button" aria-pressed="false">Sound off</button>
+    <div class="seg" id="palette" role="group" aria-label="Petal colours">
+      <button type="button" data-p="modern" class="on">Modern</button><button type="button" data-p="classical">Classical</button>
+    </div>
+  </div>
+</header>
+<div id="halos" aria-hidden="true"></div>
+<div id="labels" aria-hidden="true"></div>
+<svg id="leaders" aria-hidden="true"></svg>
+<div id="cards"></div>
+<div id="yantra" aria-hidden="true"></div>
+<nav id="rail" class="rail" aria-label="Chakra rings"></nav>
+
+<div id="teller" class="teller" hidden>
+  <div class="teller-back" data-close="1"></div>
+  <div class="ft" id="ft" role="dialog" aria-modal="true" aria-labelledby="ft-title">
+    <div class="ft-centre" id="ft-centre"></div>
+    <div class="flap top" data-i="0"></div><div class="flap right" data-i="1"></div>
+    <div class="flap bottom" data-i="2"></div><div class="flap left" data-i="3"></div>
+  </div>
+  <button type="button" class="ft-x" data-close="1" aria-label="Close">×</button>
+</div>
+
+<aside id="side" class="side" aria-label="Settings and outputs" hidden></aside>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<!-- control.js (the Control Panel's nodes) runs headless for the main webinar funnel and needs these -->
+<div id="cphost" hidden><select id="webinar"><option value="all">All</option></select><span id="built"></span><button id="mode" type="button"></button><nav id="ctl"></nav><main id="sx"></main><div id="app"></div><div id="tip"></div><div id="scrim"></div><div id="drawer"></div><button id="refresh" type="button"></button></div>
+
+<script type="module" src="/lotus/lotus.js?v=__BUILD__"></script>
+</body>
+</html>

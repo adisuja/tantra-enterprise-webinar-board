@@ -32,6 +32,8 @@ const version = process.argv.includes('--version') ? process.argv[process.argv.i
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 fs.cpSync(path.join(here, 'src', 'assets'), path.join(out, 'assets'), { recursive: true });
+// Giveaway resources (jointantra.com/resources/...), static files kept outside src so they do not change the asset hash.
+fs.cpSync(path.join(here, 'resources'), path.join(out, 'resources'), { recursive: true });
 
 const pages = [registration, registrationB, thankYou, vip, confirmation, calculator, recording, ...dd.pages, privacy, ...plans.pages];
 let ics = null;

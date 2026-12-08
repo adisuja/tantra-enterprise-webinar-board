@@ -565,7 +565,7 @@
     setSrc('rg_wj', 'WebinarJam registrations by source', laneSrc('direct'));
     { const x = byId('rg_crm'); if (x) { x.routes = routes(); setSrc('rg_crm', 'Registrations by source', laneSrc('reg')); } }
     { const x = byId('ln_untagged'); if (x) { const g = (L.untagged || {}).agg || {}; x.routes = [['Calendar RSVP sign-ups', g.rsvp || 0], ['Landing page form sign-ups', g.page || 0], ['WebinarJam registrations', g.direct || 0]]; } }
-    for (const id of ['sq3_email', 'nu_wjm', 'sq3_wa', 'sq3_sms', 'sq3_call', 'seq']) setSrc(id, 'People these messages reach, by source', laneSrc('reg'));
+    for (const id of ['sq3_email', 'nu_wjm', 'sq3_wa', 'sq3_sms', 'ai3', 'seq']) setSrc(id, 'People these messages reach, by source', laneSrc('reg'));
     setSrc('gr_bee', 'Registrants to subscribe, by source', laneSrc('reg'));
     setSrc('gr_reinvite', 'Missed the session, by source', laneSrc('missed'));
     for (const id of ['cv_live', 'cv_att']) setSrc(id, 'Attended live, by source', laneSrc('live'));
@@ -1283,7 +1283,7 @@
     if (!k) return; const i = ALLST.indexOf(k), nx = ALLST[i + 1]; if (!nx || !SHUT.has(nx)) return;
     const h = document.getElementById('st-' + nx); if (h) h.classList.add('go');
   }
-  let COMPACT = (() => { try { return localStorage.getItem('cp-compact') !== '0'; } catch (e) { return true; } })();
+  let COMPACT = (() => { try { return localStorage.getItem('cp-compact') === '1'; } catch (e) { return false; } })();
   function stageHead(key, n, title, sub, c, ok, todo, shut) {
     const io = ioHtml(key, c);
     const s = c.KS[key]; const terms = s ? s.terms.filter(t => t.value != null).slice(0, 4) : [];

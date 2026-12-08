@@ -15,7 +15,12 @@ SIPS = shutil.which("sips")
 (SITE / "assets").mkdir(parents=True, exist_ok=True)
 html = (HERE / "src/index.html").read_text()
 data = (HERE / "src/funnel.js").read_text().replace("{{BONUS_PASSWORD}}", pw)
-for name, text in (("index.html", html), ("data.js", data)):
+links = (HERE / "src/links.js").read_text()
+# Version the data import by its content, so browsers never keep a stale data.js after a deploy.
+import hashlib
+html = html.replace("from './data.js'", "from './data.js?v=" + hashlib.sha1(data.encode()).hexdigest()[:10] + "'")
+html = html.replace("from './links.js'", "from './links.js?v=" + hashlib.sha1(links.encode()).hexdigest()[:10] + "'")
+for name, text in (("index.html", html), ("data.js", data), ("links.js", links)):
     for bad in ("—", "–"):
         if bad in text:
             line = next(i for i, l in enumerate(text.splitlines(), 1) if bad in l)
