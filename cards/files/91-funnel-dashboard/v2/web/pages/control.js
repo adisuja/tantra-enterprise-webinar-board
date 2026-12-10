@@ -756,16 +756,57 @@
     if (out.some(r => r.n)) out.sort((a, b) => a.seq.localeCompare(b.seq) || a.n - b.n);
     return out;
   }
+  // Sequences and variations (Adi, 11 Dec 2026): a sequence is a fixed run of steps, shown end to end, one iPhone per step, in order.
+  // A variation is another version of one step: the arrows beside that step's iPhone go through its variations, and the KPIs under
+  // it are that variation's own. Lists that are not sequences (invite titles and texts, posts) are one step with their versions.
+  const whenText = w => { if (!w) return ''; let t = String(w).replace(/_/g, ' ').replace(/^1 (\w+?)s\b/, '1 $1'); if (/^0 /.test(t) && !/ (before|after) /.test(t)) return 'At once'; if (/^0 \w+ before event/.test(t)) return 'When the event starts';
+    if (!/ (before|after) /.test(t)) t += ' after the step before'; return t.replace(/stage entered$/, 'they enter the stage').replace(/field:/, ''); };
+  const KPI_STEP = k => [['Sent', full(k.sent)], ['Failed', full(k.failed)], ['Skipped', full(k.skipped)], ['Link clicks', full(k.clicks)], ['Click rate', pct(rate(k.clicks, k.sent))]];
+  function tplGroups(x) {
+    const { CH } = ctx();
+    const sender = k => { const i = ((CH[k] || {}).identities || []).find(z => z.state === 'done') || ((CH[k] || {}).identities || [])[0]; return i ? person(i.name) : null; };
+    const S = { email: sender('reminder'), sms: 'Tantra', whatsapp: 'Tantra', calendar: 'Tantra team', call: 'Tantra AI', linkedin: x.senders && x.senders[0] ? person(x.senders[0].name) : null };
+    const SQN = {}; for (const s of Array.isArray(M.model.sequences) ? M.model.sequences : []) SQN[s.name] = s;
+    const G = [];
+    for (const v of (x.versions || []).filter(Boolean)) {
+      const rows = v.rows.filter(r => r.pv); if (!rows.length) continue;
+      if (!rows.some(r => r.seq)) {
+        G.push({ title: v.what, sub: `${rows.length} variation${rows.length === 1 ? '' : 's'}, best first`, steps: [{ key: 'v:' + v.what, title: v.what, ch: KINDN[rows[0].pv.kind] || '',
+          vars: rows.map(r => ({ label: r.name, sub: r.sub, best: r.best, pv: r.pv, sender: S[r.pv.kind], kp: v.cols.map((c, i) => [c[0], vfmt(r.vals[i], c[1])]) })) }] });
+        continue;
+      }
+      const by = {}; for (const r of rows) (by[r.seq] = by[r.seq] || []).push(r);
+      for (const [name, rs] of Object.entries(by)) {
+        const sq = SQN[name] || { steps: [] }, total = (sq.steps || []).length;
+        const steps = rs.sort((a, b) => a.n - b.n).map(r => {
+          const st = (sq.steps || []).find(z => z.n === r.n) || {};
+          const V = st.vars && st.vars.length ? st.vars : [{ label: 'As sent', kind: r.pv.kind, subject: r.pv.subject, text: r.pv.text, image: st.image, template: st.template, k: { sent: st.sent, failed: st.failed, skipped: st.skipped, clicks: st.clicks } }];
+          return { key: `${name}|${r.n}`, title: `Step ${r.n} of ${total || r.n}`, ch: CHN[st.channel] || KINDN[r.pv.kind] || '', when: whenText(st.wait), draft: st.draft,
+            vars: V.map(va => ({ label: va.label, draft: va.draft, note: va.note, pv: { kind: va.kind || r.pv.kind, subject: va.subject, text: va.text || '', image: va.image || null, template: va.template || null }, sender: S[va.kind || r.pv.kind], kp: va.k && !va.draft ? KPI_STEP(va.k) : null })) };
+        });
+        const on = steps.length, chn = steps[0] ? steps[0].ch : '';
+        G.push({ title: name, sub: `${sq.status || ''}${sq.status ? ' · ' : ''}${on} ${chn} step${on === 1 ? '' : 's'}${total ? ` of ${total} in the sequence` : ''}`, steps });
+      }
+    }
+    return G;
+  }
+  const tplStepOf = (x, key) => { for (const g of tplGroups(x)) for (const st of g.steps) if (st.key === key) return st; return null; };
+  function tplStep(x, st) {
+    const n = st.vars.length, i = Math.min(TPLI[x.id + '|' + st.key] || 0, n - 1), va = st.vars[i];
+    const nav = d => n > 1 ? `<button type="button" class="tpn" data-for="${esc(x.id)}" data-k="${esc(st.key)}" data-d="${d}" aria-label="${d < 0 ? 'Previous' : 'Next'} variation" title="${d < 0 ? 'Previous' : 'Next'} variation">${d < 0 ? '‹' : '›'}</button>` : '<span></span>';
+    const dots = n > 1 ? `<span class="dots">${st.vars.slice(0, 14).map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('')}</span>` : '';
+    return `<li class="tsp${st.draft ? ' dr' : ''}"><div class="tsp-h"><b>${esc(st.title)}</b><span>${esc(st.ch)}${st.when ? ' · ' + esc(st.when) : ''}${st.draft ? ' · draft step' : ''}</span></div>
+      <div class="tpi-row">${nav(-1)}<div class="tpi-ph">${phone(va.pv, va.sender)}</div>${nav(1)}</div>
+      <div class="tsv"><span class="tsv-l">${va.best ? '<span class="wb">Best</span>' : ''}${va.draft ? '<span class="wb dr">Draft</span>' : ''}<b>Variation ${i + 1} of ${n}</b><small title="${esc(va.label)}">${esc(va.label)}</small></span>${dots}</div>
+      ${va.sub ? `<small class="tsv-s">${esc(va.sub)}</small>` : ''}${va.kp ? boxes(va.kp) : ''}${va.note ? `<p class="tsv-n">${esc(va.note)}</p>` : ''}</li>`;
+  }
   function tplInline(x) {
-    const R = tplRows(x);
-    if (!R.length) return x.tplNote ? `<div class="sec"><div class="sec-h"><span>Templates</span><em class="no">Setup left</em></div><p class="nt no">${esc(x.tplNote)}</p></div>` : '';
-    const i = Math.min(TPLI[x.id] || 0, R.length - 1), r = R[i];
-    const dots = R.length > 1 ? R.slice(0, 14).map((_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('') : '';
-    return `<div class="sec tpi"><div class="sec-h"><span>${esc(KINDN[r.pv.kind] || 'Template')} as people see it</span><em>${i + 1} of ${R.length}</em></div>
-      <div class="tpi-row">${R.length > 1 ? `<button type="button" class="tpn" data-for="${esc(x.id)}" data-d="-1" aria-label="Previous">‹</button>` : ''}<div class="tpi-ph">${phone(r.pv, r.sender)}</div>${R.length > 1 ? `<button type="button" class="tpn" data-for="${esc(x.id)}" data-d="1" aria-label="Next">›</button>` : ''}</div>
-      ${R.length > 1 ? `<div class="tpi-dots"><span class="dots">${dots}</span></div>` : ''}
-      <div class="tpi-c">${r.best && !r.n ? '<span class="wb">Best</span>' : ''}<b>${esc(r.name)}</b></div>${r.kp.length ? boxes(r.kp) : ''}
-      ${(x.versions || []).filter(v => v && v.rows.length > 1 && v.cols.length > 5).slice(0, 1).map(v => `<div class="vrank"><div class="mx-sub">${esc(v.what)} ranked, sent to revenue</div>${versionsHtml(v, 5, true)}</div>`).join('')}${R.length > 1 ? `<button type="button" class="tpl" data-tpl="${esc(x.id)}">See all ${R.length} side by side</button>` : ''}${x.tplNote ? `<p class="nt no">${esc(x.tplNote)}</p>` : ''}</div>`;
+    const G = tplGroups(x);
+    if (!G.length) return x.tplNote ? `<div class="sec"><div class="sec-h"><span>Messages as people see them</span><em class="no">Setup left</em></div><p class="nt no">${esc(x.tplNote)}</p></div>` : '';
+    const nS = G.reduce((s, g) => s + g.steps.length, 0), nV = G.reduce((s, g) => s + g.steps.reduce((t, st) => t + st.vars.length, 0), 0);
+    return `<div class="sec tpi"><div class="sec-h"><span>Messages as people see them</span><em>${nS} step${nS === 1 ? '' : 's'} · ${nV} variation${nV === 1 ? '' : 's'}</em></div>
+      ${G.map(g => `<div class="tsq"><div class="tsq-h"><b>${esc(g.title)}</b><small>${esc(g.sub)}</small></div><ol class="tst">${g.steps.map(st => tplStep(x, st)).join('')}</ol></div>`).join('')}
+      ${nV > 1 ? `<button type="button" class="tpl" data-tpl="${esc(x.id)}">See every step and variation side by side</button>` : ''}${x.tplNote ? `<p class="nt no">${esc(x.tplNote)}</p>` : ''}</div>`;
   }
 
   // ---------------------------------------------------------------- targets: the revenue equation run backwards from the monthly goal
@@ -1322,7 +1363,7 @@
   const colStyle = col => `grid-column:${COLI[col] + 1}`;
   function render() {
     // /studio (the node design variations) reuses these exact nodes and draws them itself
-    if (window.CP_HEADLESS) { const c = ctx(); CTX = c; const tiles = buildTiles(c); c.plan = assignTargets(c, tiles); COSTMAP = mapCosts(tiles); window.CP = { OFFERS, offerPick, M, c, tiles, plan: c.plan, STAGES, COLS, fmt, pct, full, usd, verdictOf, LG, logo, acct, face, phone, tplRows, linkItems, linkChip, esc, ONE, WL, reload: () => load(W) }; window.dispatchEvent(new Event('cp:data')); return; }
+    if (window.CP_HEADLESS) { const c = ctx(); CTX = c; const tiles = buildTiles(c); c.plan = assignTargets(c, tiles); COSTMAP = mapCosts(tiles); window.CP = { OFFERS, offerPick, M, c, tiles, plan: c.plan, STAGES, COLS, fmt, pct, full, usd, verdictOf, LG, logo, acct, face, phone, tplRows, tplGroups, linkItems, linkChip, esc, ONE, WL, reload: () => load(W) }; window.dispatchEvent(new Event('cp:data')); return; }
     const c = ctx(), m = c.m; CTX = c;
     $('#built').textContent = 'Updated ' + ago(M.built_at);
     const sel = $('#webinar');
@@ -1403,14 +1444,8 @@
     return `<div class="ip"><div class="ip-scr">${sb}${body}<span class="ip-home"></span></div></div>`;
   }
   function templatesHtml(x) {
-    const { CH } = ctx();
-    const sender = k => { const i = ((CH[k] || {}).identities || []).find(z => z.state === 'done') || ((CH[k] || {}).identities || [])[0]; return i ? person(i.name) : null; };
-    const S = { email: sender('reminder'), sms: 'Tantra', whatsapp: 'Tantra', calendar: 'Tantra team', call: 'Tantra AI', linkedin: x.senders && x.senders[0] ? person(x.senders[0].name) : null };
-    const SX = {}; for (const s of Array.isArray(M.model.sequences) ? M.model.sequences : []) for (const st of s.steps || []) SX[`${s.name} · step ${st.n}`] = st;
-    const stepOf = n => { const m = String(n || '').match(/^(.*? · step \d+)(?::|$)/); return m && SX[m[1]]; };
-    for (const v of (x.versions || []).filter(Boolean)) for (const r of v.rows) if (r.pv && /^(whatsapp|sms|call)$/.test(r.pv.kind)) { const st = stepOf(r.name); if (st) r.pv = { ...r.pv, text: r.pv.text || st.text || '', image: st.image || null, sms: st.sms || null, template: st.template || null }; }
-    return (x.versions || []).filter(v => v && v.rows.some(r => r.pv)).map(v => `<h4>${esc(v.what)} (${v.rows.filter(r => r.pv).length}), best first</h4>${v.note ? `<p class="mu sm">${esc(v.note)}</p>` : ''}
-      <div class="phones">${v.rows.filter(r => r.pv).map(r => `<figure class="pf${r.best ? ' win' : ''}">${phone(r.pv, S[r.pv.kind])}<figcaption>${r.best ? '<span class="wb">Best</span>' : ''}<b>${esc(r.name)}</b><small>${esc(r.sub || '')}</small><span class="pf-k">${v.cols.map((col, i) => `<span class="${i === v.rank ? 'rk' : ''}"><em>${esc(col[0])}</em>${esc(vfmt(r.vals[i], col[1]))}</span>`).join('')}</span></figcaption></figure>`).join('')}</div>`).join('');
+    return tplGroups(x).map(g => `<h4>${esc(g.title)}</h4><p class="mu sm">${esc(g.sub)}</p>${g.steps.map(st => `<h5 class="tsb-h">${esc(st.title)} · ${esc(st.ch)}${st.when ? ' · ' + esc(st.when) : ''} · ${st.vars.length} variation${st.vars.length === 1 ? '' : 's'}</h5>
+      <div class="phones">${st.vars.map((va, i) => `<figure class="pf${va.best ? ' win' : ''}">${phone(va.pv, va.sender)}<figcaption>${va.best ? '<span class="wb">Best</span>' : ''}${va.draft ? '<span class="wb dr">Draft</span>' : ''}<b>Variation ${i + 1}: ${esc(va.label)}</b><small>${esc(va.sub || '')}</small>${va.kp ? `<span class="pf-k">${va.kp.map(k => `<span><em>${esc(k[0])}</em>${esc(k[1])}</span>`).join('')}</span>` : ''}${va.note ? `<small>${esc(va.note)}</small>` : ''}</figcaption></figure>`).join('')}</div>`).join('')}`).join('');
   }
 
   // ---------------------------------------------------------------- hover card
@@ -1595,7 +1630,7 @@
     if (e.target.closest('#wjrel')) { WJW = null; return loadWebinars(true).then(() => detailRoom(TILES.cv_att)); }
     const gm = e.target.closest('.gm'); if (gm) { MODE = gm.dataset.gmode; for (const k in TMODE) delete TMODE[k]; try { localStorage.setItem('cp-view', MODE); } catch (x) {} return render(); }
     const sg = e.target.closest('.sg'); if (sg) { e.stopPropagation(); TMODE[sg.dataset.for] = sg.dataset.mode; return retile(sg.dataset.for); }
-    const tn = e.target.closest('.tpn'); if (tn) { e.stopPropagation(); const id = tn.dataset.for, n = tplRows(TILES[id]).length; TPLI[id] = ((TPLI[id] || 0) + +tn.dataset.d + n) % n; return retile(id); }
+    const tn = e.target.closest('.tpn'); if (tn) { e.stopPropagation(); const id = tn.dataset.for, k = tn.dataset.k, st = tplStepOf(TILES[id], k), n = st ? st.vars.length : 1, key = id + '|' + k; TPLI[key] = ((TPLI[key] || 0) + +tn.dataset.d + n) % n; return retile(id); }
     const lt = e.target.closest('.ltab'); if (lt) { e.stopPropagation(); LTAB[lt.dataset.for] = lt.dataset.tab; return retile(lt.dataset.for); }
     const ln = e.target.closest('.lk-new'); if (ln) { e.stopPropagation(); LFORM[ln.dataset.for] = true; retile(ln.dataset.for); const f = document.querySelector(`.lkf[data-for="${CSS.escape(ln.dataset.for)}"] select`); if (f) f.focus(); return; }
     const lx = e.target.closest('.lk-x'); if (lx) { e.stopPropagation(); LFORM[lx.dataset.for] = false; return retile(lx.dataset.for); }

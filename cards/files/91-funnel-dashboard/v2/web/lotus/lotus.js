@@ -6,6 +6,9 @@
 // top right and the open petal blinks; Done returns the lotus to the centre, glows the petal and says what was saved.
 // The HUD on top shows level, XP and the funnel's money numbers; Funnel and Daily views show the stages and Tantri's leaks.
 // The outer rings are the optimisation tasks, faded by distance until the ring inside is lit.
+// 11 Dec (team review): only the ring being built shows, its petals numbered in funnel order and only the current one coloured;
+// a finished petal opens on a white backing disc with its KPI menu (an item turns the left side into that KPI's page while the
+// lotus glides to the top right); a lit ring plays its chant and title, turns, compresses and reveals the next ring.
 import * as THREE from '/lotus/vendor/three.module.js';
 
 const CHAKRAS = [
@@ -16,6 +19,7 @@ const CHAKRAS = [
   { key:'vis', name:'Vishuddha', petals:16, bija:'HAM', hz:741, note:'G / Pa',  element:'Ether', sense:'Sound', modern:'#1E63D6', classical:'#6E5A7E', yantra:'white circle',     len:2.56, ws:0.58, tilt:6,  r:0.33, y:0.02 },
 ];
 const OUTER = ['sva', 'man', 'ana', 'vis'];
+const ENGINE_ORDER = ['traffic', 'reminder', 'sales', 'nurture']; // the order a lead moves through the funnel, and the petal numbers
 const FADE = [0, 0.34, 0.52, 0.66, 0.76];     // inactive rings: further from the lit ring, fainter
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
@@ -66,13 +70,13 @@ function petalGeometry(c) {
 const blankTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blankTex.needsUpdate = true;
 function petalMaterial(tint) {
   const m = new THREE.MeshPhysicalMaterial({ map:texBase, normalMap:texNorm, normalScale:new THREE.Vector2(0.9, 0.9), roughness:0.5, metalness:0, sheen:0.55, sheenRoughness:0.45, sheenColor:new THREE.Color(0xffffff), side:THREE.DoubleSide, alphaTest:0.02, transparent:true, depthWrite:true });
-  m.userData.u = { uTint:{ value:new THREE.Color(tint) }, uFill:{ value:0 }, uMaps:{ value:texMaps }, uGlow:{ value:0 }, uOcc:{ value:0 }, uFade:{ value:0 }, uInfo:{ value:blankTex }, uInfoA:{ value:0 } };
+  m.userData.u = { uTint:{ value:new THREE.Color(tint) }, uFill:{ value:0 }, uMaps:{ value:texMaps }, uGlow:{ value:0 }, uOcc:{ value:0 }, uFade:{ value:0 }, uInfo:{ value:blankTex }, uInfoA:{ value:0 }, uSel:{ value:0 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.u);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale; mapN.xy -= grain.yz * vec2(0.028, 0.017);'))
       .replace('#include <common>', `#include <common>
-        uniform vec3 uTint; uniform float uFill; uniform sampler2D uMaps; uniform float uGlow; uniform float uOcc; uniform float uFade; uniform sampler2D uInfo; uniform float uInfoA;
+        uniform vec3 uTint; uniform float uFill; uniform sampler2D uMaps; uniform float uGlow; uniform float uOcc; uniform float uFade; uniform sampler2D uInfo; uniform float uInfoA; uniform float uSel;
         // the petal's surface grain (central rule: grain visible on every petal up close). A lotus petal's skin is a field of tiny
         // conical cells, longer than wide along the petal, with faint striations along the veins. Built procedurally so it stays
         // sharp at any zoom, and faded out (anti aliased) once a cell is smaller than about two pixels.
@@ -107,6 +111,7 @@ function petalMaterial(tint) {
         float lum = dot(diffuseColor.rgb, vec3(0.299,0.587,0.114));
         vec3 tinted = uTint * clamp(lum/0.86, 0.0, 1.15);
         diffuseColor.rgb = mix(diffuseColor.rgb, tinted, amt);
+        diffuseColor.rgb = mix(diffuseColor.rgb, tinted, uSel * 0.5 * (1.0 - amt)); // the current petal: coloured before its first block is lit
         float aSoft = texture2D(map, vMapUv, 3.0).a;
         float rim = clamp((0.97 - aSoft)/0.35, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, uTint*0.92, rim*mix(0.32*front, 0.22, uFade));
@@ -145,7 +150,7 @@ const rings = CHAKRAS.map((c, ri) => {
     const tiltG = new THREE.Group(); tiltG.add(mesh); const arm = new THREE.Group();
     mesh.renderOrder = (CHAKRAS.length - 1 - ri) * 10 + hi; tiltG.position.z = c.r; arm.add(tiltG);
     arm.rotation.y = -D2R(c.phase + i * 360 / c.petals) + Math.PI; flower.add(arm);
-    const pt = { ri, i, mesh, mat, tiltG, arm, baseTilt:c.tilt + hi * 4, baseY:c.y + hi * 0.06, fill:0, target:0, lift:0, liftTarget:0, glow:0, glowT:-1, pulse:0, fade:0, fadeT:0, active:0, activeT:0, open:0, openT:0, infoS:null, infoL:null, infoKeyS:'', infoKeyL:'', genS:0 };
+    const pt = { ri, i, mesh, mat, tiltG, arm, baseTilt:c.tilt + hi * 4, baseY:c.y + hi * 0.06, fill:0, target:0, lift:0, liftTarget:0, glow:0, glowT:-1, pulse:0, fade:0, fadeT:0, active:0, activeT:0, open:0, openT:0, show: ri === 0 ? 1 : 0, showT: ri === 0 ? 1 : 0, comp:0, compT:0, sel:0, selT:0, complete:false, infoS:null, infoL:null, infoKeyS:'', infoKeyL:'', genS:0 };
     pt.baseOrder = mesh.renderOrder; mesh.userData.pt = pt; petals.push(pt);
   }
   return { c, petals };
@@ -159,16 +164,25 @@ const cupGlow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 96), new THREE.Shad
   vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
   fragmentShader:`uniform float uA; varying vec2 vUv; void main(){ float d=distance(vUv,vec2(0.5))*2.0; gl_FragColor=vec4(vec3(1.0,0.48,0.12), pow(clamp(1.0-d,0.0,1.0),1.6)*uA); }` }));
 cupGlow.rotation.x = -Math.PI / 2; cupGlow.position.y = 0.58; cupGlow.renderOrder = 90; flower.add(cupGlow);
+// the menu backing: a big white translucent disc behind a finished petal that was clicked, so it comes to the front and its KPI
+// menu reads on the disc around it (11 Dec review). Parented to the petal's arm, so it sits on the petal's own axis.
+const backing = new THREE.Mesh(new THREE.CircleGeometry(1, 160), new THREE.ShaderMaterial({ transparent:true, depthTest:false, depthWrite:false, uniforms:{ uA:{ value:0 }, uTint:{ value:new THREE.Color(0xffffff) } },
+  vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader:`uniform float uA; uniform vec3 uTint; varying vec2 vUv; void main(){ float d=distance(vUv,vec2(0.5))*2.0; float fw=max(fwidth(d),1e-4); float body=1.0-smoothstep(1.0-fw*1.5,1.0,d);
+    float rim=smoothstep(0.955,0.99,d)*body; vec3 col=mix(vec3(1.0), uTint, 0.05*(1.0-d)+0.6*rim); gl_FragColor=vec4(col, uA*(0.9*body+0.1*rim)); }` }));
+backing.rotation.x = -Math.PI / 2; backing.renderOrder = 110; backing.visible = false;
 
 // ---------- sound: bija chant on the table note over the table frequency; off until turned on ----------
-let soundOn = false, actx = null;
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let soundOn = store.get('lotus.sound') !== 'off', actx = null; // on unless turned off: the chant plays when a ring is lit
 const chants = Object.fromEntries(CHAKRAS.map(c => [c.key, Object.assign(new Audio(`/lotus/audio/chant_${c.bija.toLowerCase()}.mp3`), { preload:'none', volume:0.85 })]));
 function playLayer(c) {
   if (!soundOn) return; actx = actx || new (window.AudioContext || window.webkitAudioContext)();
   const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
   o.type = 'sine'; o.frequency.value = c.hz; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.6); g.gain.linearRampToValueAtTime(0, t + 4.8);
-  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 5); const a = chants[c.key]; a.currentTime = 0; a.play().catch(() => {});
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 5);
 }
+function chantFor(c) { if (!soundOn) return; playLayer(c); const a = chants[c.key]; a.preload = 'auto'; a.currentTime = 0; a.play().catch(() => {}); }
 
 // ---------- yantra over the seed head for the highest lit ring ----------
 const YANTRA = {
@@ -211,26 +225,40 @@ const mulPetal = i => state.model && state.model.petals[i];
 const ringTasks = ri => ri === 0 ? [] : ((state.model && state.model.outer[OUTER[ri - 1]]) || []);
 function ringLit(ri) { // a ring is lit when every petal in it is complete
   if (!state.model) return false;
-  return ri === 0 ? state.model.petals.every(p => p.blocks >= 4) : ringTasks(ri).every(t => t.done);
+  return ri === 0 ? state.model.petals.every(p => p.blocks >= 4) : ringTasks(ri).length > 0 && ringTasks(ri).every(t => t.done);
 }
 const activeRing = () => { for (let ri = 0; ri < rings.length; ri++) if (!ringLit(ri)) return ri; return rings.length - 1; };
 const litBlocks = () => state.model ? state.model.petals.reduce((s, p) => s + p.blocks, 0) : 0;
+let prevActive = null, momentArmed = 0; // a ring moment plays when a save in this tab lights a ring (a counter: overlapping saves)
 function applyModel(first) {
   decalGen++;
-  const a = activeRing();
+  if (first && moment) { moment = null; momentRot = 0; $('#moment').hidden = true; } // a new funnel: no moment carries over
+  const a = activeRing(), cur = nextOpen();
   rings.forEach((r, ri) => r.petals.forEach((pt, i) => {
     let target;
     if (ri === 0) { const p = mulPetal(i); const nb = p ? p.blocks : 0; if (!first && pt.blocks != null && nb > pt.blocks) pt.pulse = 1; pt.blocks = nb; target = nb / 4; }
     else { const t = ringTasks(ri)[i]; target = t ? (t.done ? 1 : Math.max(0, Math.min(1, t.progress || 0))) : 0; }
     pt.target = target; if (first) pt.fill = 0;
-    pt.fadeT = ri <= a ? 0 : FADE[Math.min(FADE.length - 1, ri - a)];
+    pt.complete = ri === 0 ? (mulPetal(i) || {}).blocks >= 4 : !!(ringTasks(ri)[i] || {}).done;
+    const isCur = !!cur && ((cur.kind === 'petal' && ri === 0 && cur.i === i) || (cur.kind === 'ring' && cur.ri === ri && cur.task === i));
+    pt.selT = isCur ? 1 : 0; pt.cur = isCur;
+    // only the ring being built shows: inner lit rings rest compressed, outer rings stay hidden until the ring inside is lit
+    pt.showT = ri <= a ? 1 : 0; pt.compT = ri < a ? 1 : 0;
+    pt.fadeT = ri === a && !pt.complete && !isCur ? 0.42 * (1 - target) : ri <= a ? 0 : FADE[Math.min(FADE.length - 1, ri - a)];
+    if (first) { pt.show = pt.showT; pt.comp = pt.compT; }
     pt.activeT = ri === a ? 1 : 0;
   }));
+  if (first || prevActive == null) ext.v = extOf(a);
+  else if (a > prevActive && momentArmed > 0) startMoment(prevActive, a);
+  prevActive = a;
+  // the menu and KPI page are for finished, visible petals only (completeness can change when the Control Panel merges)
+  const mo = route.open && (route.open.menu || route.open.kind === 'kpi') ? openedPetal() : null;
+  if (mo && (!mo.complete || !mo.showT)) setTimeout(() => go({ view:'lotus', open: mo.ri === 0 ? { kind:'petal', i:mo.i } : { kind:'ring', ri:mo.ri, task:mo.i } }), 0);
   const lit = [...CHAKRAS].reverse().find((c, k) => ringLit(CHAKRAS.length - 1 - k));
   if (lit) drawYantra(lit, !first); else yEl.style.opacity = 0;
   const frac = litBlocks() / 16, c0 = CHAKRAS[a][state.palette];
   $('#aura').style.background = `radial-gradient(circle at var(--ax,50%) var(--ay,50%), ${hexA(c0, 0.05 + 0.22 * frac)} 0%, ${hexA(c0, 0.02 + 0.08 * frac)} 34%, transparent 62%)`;
-  renderRail(); renderCards(); renderHud();
+  renderRail(); renderCards(); renderHud(); renderMega();
 }
 const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a.toFixed(3)})`; };
 
@@ -296,6 +324,7 @@ async function loadModel(fresh) {
   if (my !== loadSeq) return;
   if (!ok || j.error) { setStatus(`The CRM did not answer: ${j.error || 'try Refresh'}`, true); return; }
   const first = !state.model || state.model.funnel.id !== j.funnel.id;
+  if (j.main && state.snap) mergeSnapshot(j, state.snap); // lit state includes the Control Panel before applyModel, so a save that lights a ring is seen once, armed
   state.model = j; applyModel(first); setStatus(hintText());
   const ft = $('#ftype'); ft.hidden = !j.type; if (j.type) ft.textContent = j.type.label;
   if (j.main) loadSnapshot().then(CP => { if (my !== loadSeq || !CP) return; state.snap = CP; mergeSnapshot(state.model, CP); applyModel(false); setStatus(hintText()); renderPage(true); });
@@ -304,7 +333,8 @@ async function loadModel(fresh) {
 function hintText() {
   const m = state.model; if (!m) return '';
   const left = 16 - litBlocks();
-  return left ? `${16 - left} of 16 Muladhara blocks lit. Tap a petal to open it.` : `Muladhara is lit. The ${CHAKRAS[activeRing()].name} tasks are next.`;
+  const nx = nextOpen(), nm = nx && (nx.kind === 'petal' ? `petal ${petalNum(rings[0].petals[nx.i])}, ${mulPetal(nx.i).name}` : `petal ${nx.task + 1} of ${CHAKRAS[nx.ri].name}`);
+  return (left ? `${16 - left} of 16 Muladhara blocks lit.` : `Muladhara is lit.`) + (nm ? ` Next: ${nm}. Tap a petal to open it.` : ' Every ring is lit.');
 }
 
 // ---------- the game bar: the funnel's main stats, always on top ----------
@@ -361,6 +391,7 @@ function renderRail() {
 $('#rail').addEventListener('click', e => { const b = e.target.closest('button[data-ring]'); if (!b) return; const ri = +b.dataset.ring; go({ view:route.view, open: ri === 0 ? { kind:'petal', i:3 } : { kind:'ring', ri } }); });
 
 // ---------- KPI cards in the corners, one per engine, tied to its petal by a line ----------
+const petalNum = pt => pt.ri === 0 ? (ENGINE_ORDER.indexOf((mulPetal(pt.i) || {}).key) + 1 || pt.i + 1) : pt.i + 1; // Traffic 1, Reminder 2, Sales 3, Nurture 4
 const CORNER = ['tl', 'tr', 'br', 'bl']; // Reminder (top petal), Sales (right), Nurture (bottom), Traffic (left), clockwise
 function renderCards() {
   const m = state.model; if (!m) return;
@@ -369,7 +400,8 @@ function renderCards() {
     <div class="bar">${[0, 1, 2, 3].map(k => `<s class="${k < p.blocks ? 'on' : ''}"></s>`).join('')}</div>
     ${p.kpis.slice(0, 3).map(k => `<div class="row"><span>${esc(k.label)}</span><b>${esc(fmt(k.value, k.unit))}</b></div>`).join('')}</button>`).join('');
   $('#halos').innerHTML = m.petals.map(() => '<i class="halo"></i>').join('');
-  $('#labels').innerHTML = m.petals.map(p => `<div class="plabel"><b>${esc(p.short)}</b><i>${p.blocks}/4</i></div>`).join('');
+  // no names on the lotus: every petal of the ring being built carries its number in funnel order (11 Dec review)
+  $('#labels').innerHTML = rings.flatMap((r, ri) => r.petals.map((pt, i) => `<b class="pnum ${pt.complete ? 'done' : ''} ${pt.cur ? 'cur' : ''}" data-r="${ri}" data-i="${i}" style="--c:${r.c[state.palette]}">${petalNum(pt)}</b>`)).join('');
 }
 $('#cards').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) go({ view:route.view, open:{ kind:'petal', i:+b.dataset.petal } }); });
 const tv = new THREE.Vector3();
@@ -420,7 +452,7 @@ function drawBox(x, b, X, Y, W, H, k) { // one node box: value over label, and a
 // big: the opened petal (title, status, 3 boxes, 1536 wide canvas). Small: a collapsed petal (3 boxes only, smaller canvas).
 function drawInfo(pt, big) {
   const inf = pt.inf || infoOf(pt); if (!inf) return;
-  const key = JSON.stringify([inf.title, inf.sub, inf.main, inf.dark]) + innerWidth + 'x' + innerHeight + (big ? ':' + Math.round(view.t * 20) : '');
+  const key = JSON.stringify([inf.title, inf.sub, inf.main, inf.dark]) + innerWidth + 'x' + innerHeight + ':' + rotKey + (big ? ':' + Math.round(view.t * 20) : '');
   const kk = big ? 'infoKeyL' : 'infoKeyS'; if (pt[kk] === key) return; pt[kk] = key;
   const cw = big ? ICW : pt.ri === 0 ? 1024 : 512, ch = Math.round(cw / ASPECT);
   const CV = big ? (pt.leaf ? 0.64 : pt.ri === 0 ? 0.46 : 0.6) : (pt.ri === 0 ? 0.42 : 0.79), C = uvScreen(pt, 0.5, CV), U = uvScreen(pt, 0.6, CV), V = uvScreen(pt, 0.5, CV + 0.1);
@@ -436,24 +468,17 @@ function drawInfo(pt, big) {
   const cv = pt[tex] ? pt[tex].image : Object.assign(document.createElement('canvas'), { width:cw, height:ch });
   const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cw, ch);
   const boxes = inf.main, n = boxes.length, BW = 118, BH = boxes.some(o => o.q != null) ? 66 : 50, G = 8;
-  x.font = `700 21px ${FONT}`; const longT = big && x.measureText(inf.title).width > 250, head = big ? (longT ? 70 : 46) : 0;
+  const head = 0; // no text on the petals (11 Dec review): the number badge and the menu carry the name
   // pick the grid (a row of 3, or a column of 3) that prints the boxes biggest while staying inside the petal
-  const lay = cols => { const rows = Math.ceil(n / cols), w0 = cols * BW + (cols - 1) * G, h0 = head + rows * BH + (rows - 1) * G; return { cols, w0, h0, k:Math.min(big ? 2.4 : 1.6, maxW / Math.max(w0, big ? 236 : 0), maxH / h0) }; };
+  const lay = cols => { const rows = Math.ceil(n / cols), w0 = cols * BW + (cols - 1) * G, h0 = head + rows * BH + (rows - 1) * G; return { cols, w0, h0, k:Math.min(big ? 2.4 : 1.6, maxW / w0, maxH / h0) }; };
   const best = [lay(n), lay(1), lay(2), lay(3)].filter(o => o.cols <= n).sort((p, q) => q.k - p.k)[0], k = Math.max(0.25, best.k);
   x.setTransform(a * k, b * k, c * k, d * k, cw / 2, ch * (1 - CV));
   let y = -best.h0 / 2;
-  if (big) { const ink = inf.dark ? '#ffffff' : '#151a26', mute = inf.dark ? 'rgba(255,255,255,.85)' : '#5b6275', tw = Math.max(best.w0, 236);
-    x.textAlign = 'center'; x.save(); if (inf.dark) { x.shadowColor = 'rgba(80,0,10,.35)'; x.shadowBlur = 6 / k; }
-    x.fillStyle = ink; x.font = `700 21px ${FONT}`;
-    const words = String(inf.title).split(' '); let l1 = '', i = 0; while (i < words.length && x.measureText((l1 ? l1 + ' ' : '') + words[i]).width <= tw) l1 += (l1 ? ' ' : '') + words[i++];
-    if (!l1) { l1 = fitText(x, inf.title, tw); i = words.length; }
-    x.fillText(l1, 0, y + 20); if (i < words.length) x.fillText(fitText(x, words.slice(i).join(' '), tw), 0, y + 44);
-    x.fillStyle = mute; x.font = `500 12px ${FONT}`; x.fillText(fitText(x, inf.sub, tw), 0, y + (i < words.length ? 61 : 37)); x.restore(); y += head; }
   boxes.forEach((o, i) => { const col = i % best.cols, row = Math.floor(i / best.cols); drawBox(x, o, -best.w0 / 2 + col * (BW + G), y + row * (BH + G), BW, BH, k); });
   if (!pt[tex]) { pt[tex] = new THREE.CanvasTexture(cv); pt[tex].colorSpace = THREE.SRGBColorSpace; pt[tex].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
   pt[tex].needsUpdate = true;
 }
-let decalGen = 1; // bumped when the model or the screen changes: collapsed petals redraw their boxes a few per frame
+let decalGen = 1, rotKey = 0; // rotKey: the lotus's resting turn; boxes redraw upright once a turn settles, never during it // bumped when the model or the screen changes: collapsed petals redraw their boxes a few per frame
 function drawCollapsed() {
   let budget = 4;
   for (const r of rings) for (const pt of r.petals) { if (budget <= 0) return; if (pt.genS === decalGen || pt.open > 0.01) continue; pt.genS = decalGen; const was = pt.infoKeyS; drawInfo(pt, false); if (pt.infoKeyS !== was) budget--; }
@@ -481,7 +506,7 @@ function leafFor(k) {
 }
 let leafOwner = null;
 function syncLeaves(dt) {
-  const op = openedPetal(), want = op && route.view === 'lotus' && op.openT === 1 ? op : null;
+  const op = openedPetal(), want = op && view.side && route.open.kind !== 'kpi' && op.openT === 1 ? op : null;
   if (want !== leafOwner) { // fold the old fan away at once, then grow a new one on the opened petal
     LEAVES.forEach(l => { l.g.visible = false; l.t = 0; if (l.g.parent) l.g.parent.remove(l.g); l.inf = null; l.infoKeyL = ''; });
     leafOwner = want;
@@ -513,8 +538,9 @@ function placeOverlay() {
   tv.set(0, 0.62, 0).project(camera); const cx = (tv.x + 1) / 2 * innerWidth, cy = (1 - tv.y) / 2 * innerHeight;
   yEl.style.left = cx + 'px'; yEl.style.top = cy + 'px'; yEl.style.transform = `translate(-50%,-50%) scale(${(cam.px / cam.pxHome).toFixed(3)})`;
   document.documentElement.style.setProperty('--ax', `${(cx / innerWidth * 100).toFixed(1)}%`); document.documentElement.style.setProperty('--ay', `${(cy / innerHeight * 100).toFixed(1)}%`);
-  if (view.t > 0.02) return; // the corner cards, labels and lines only show on the open stage
-  const cards = [...document.querySelectorAll('#cards .card')], labels = [...document.querySelectorAll('#labels .plabel')];
+  placeNums(); placeMega();
+  if (view.t > 0.02) return; // the corner cards and lines only show on the open stage
+  const cards = [...document.querySelectorAll('#cards .card')], labels = [];
   const W = innerWidth, pad = 18, top = topH + 8, bot = 76; let lines = '';
   const halos = [...document.querySelectorAll('#halos .halo')], col0 = CHAKRAS[0][state.palette];
   rings[0].petals.forEach((pt, i) => {
@@ -529,6 +555,30 @@ function placeOverlay() {
   });
   $('#leaders').innerHTML = lines;
 }
+function placeNums() { // each petal's number just past its tip, for the ring being built (and the petal on the menu)
+  const numRing = moment ? moment.to : activeRing(), mp = menuPt(), show = !view.target || view.side;
+  document.querySelectorAll('#labels .pnum').forEach(el => {
+    const pt = rings[+el.dataset.r].petals[+el.dataset.i], on = show && pt.show > 0.6 && !mp && +el.dataset.r === numRing; // on the menu the number sits in its header
+    if (!on) { if (el.style.opacity !== '0') el.style.opacity = 0; return; }
+    const [x, y] = screenOf(pt, 1.07); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; el.style.opacity = 1;
+  });
+}
+function placeMega() { // the two menu panels sit on the disc, either side of the petal, upright; the lotus pans so the disc fits
+  const pt = menuPt(), A = $('#mpA'), B = $('#mpB'); if (!pt || !A || !B) return;
+  backing.getWorldPosition(iv); const cw = iv.clone(); iv.project(camera); const C = [(iv.x + 1) / 2 * innerWidth, (1 - iv.y) / 2 * innerHeight];
+  cw.x += backing.scale.x * flower.scale.x; cw.project(camera); const Rs = Math.hypot((cw.x + 1) / 2 * innerWidth - C[0], (1 - cw.y) / 2 * innerHeight - C[1]);
+  const Bs = screenOf(pt, 0.05), Ts = screenOf(pt, 1), L = uvScreen(pt, 0.1, 0.55), Rr = uvScreen(pt, 0.9, 0.55), pw = Math.hypot(Rr[0] - L[0], Rr[1] - L[1]) / 2 + 14;
+  const vertical = Math.abs(Ts[1] - Bs[1]) >= Math.abs(Ts[0] - Bs[0]); let a, b;
+  if (innerWidth < 700) { const w = (innerWidth - 36) / 2, t = Math.max(Bs[1], Ts[1]) + 14, h = Math.max(160, innerHeight - t - 18); a = { l:12, t, w, h }; b = { l:24 + w, t, w, h }; } // phones: under the petal, side by side
+  else if (vertical) { const w = Math.max(176, Rs * 0.86 - pw), hh = Math.min(Rs * 0.7, (innerHeight - topH - 40) / 2); a = { l:C[0] - pw - w, t:C[1] - hh, w, h:hh * 2 }; b = { l:C[0] + pw, t:C[1] - hh, w, h:hh * 2 }; }
+  else { const h = Math.max(150, Math.min(Rs * 0.86 - pw, (innerHeight - topH - 40) / 2 - pw)), ww = Math.min(Rs * 0.8, innerWidth / 2 - 24); a = { l:C[0] - ww, t:C[1] - pw - h, w:ww * 2, h }; b = { l:C[0] - ww, t:C[1] + pw, w:ww * 2, h }; }
+  for (const [el, r] of [[A, a], [B, b]]) el.style.cssText = `left:${r.l.toFixed(0)}px;top:${r.t.toFixed(0)}px;width:${r.w.toFixed(0)}px;height:${r.h.toFixed(0)}px`;
+  const key = `${Math.round(a.w / 8)}x${Math.round(a.h / 8)}`; // short screens: tighter rows, then the top 2 KPIs per group, never clipped
+  for (const el of [A, B]) if (el.dataset.k !== key) { el.dataset.k = key; el.classList.remove('dense', 'denser'); for (const c of ['dense', 'denser']) if (el.scrollHeight > el.clientHeight + 2) el.classList.add(c); }
+  const tip = screenOf(pt, 1.1), l = Math.min(a.l, b.l, tip[0] - 20), rgt = Math.max(a.l + a.w, b.l + b.w, tip[0] + 20), top = Math.min(a.t, b.t, tip[1] - 20), bot = Math.max(a.t + a.h, b.t + b.h, tip[1] + 20);
+  const l0 = l - pan.x, r0 = rgt - pan.x, t0 = top - pan.y, b0 = bot - pan.y;
+  pan.tx = l0 < 14 ? 14 - l0 : r0 > innerWidth - 14 ? innerWidth - 14 - r0 : 0; pan.ty = t0 < topH + 10 ? topH + 10 - t0 : b0 > innerHeight - 14 ? innerHeight - 14 - b0 : 0;
+}
 const tint = ri => { const c = CHAKRAS[ri || 0][state.palette]; document.documentElement.style.setProperty('--tint', c); document.documentElement.style.setProperty('--soft', hexA(c, 0.1)); };
 
 // ---------- routes: the lotus, the funnel, the daily view, and a petal or ring opened as a whole page ----------
@@ -542,31 +592,37 @@ function go(next, opt = {}) {
   route.view = next.view || route.view; route.open = next.open || null;
   if (!sameOpen(was, route.open)) { session = { saved:[], failed:[] }; WZ = {}; }
   document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === route.view));
-  const paged = !!route.open || route.view !== 'lotus';
+  const o = route.open, paged = (!!o && !o.menu) || route.view !== 'lotus';
   view.target = paged ? 1 : 0; document.body.classList.toggle('paged', paged);
-  view.side = !!route.open; document.body.classList.toggle('side', view.side);
+  view.side = !!o && !o.menu && o.kind !== 'kpi'; document.body.classList.toggle('side', view.side);
   rings.forEach(r => r.petals.forEach(pt => { pt.blinkT = 0; pt.openT = 0; }));
   const op = openedPetal(); if (op) { op.blinkT = 1; op.openT = 1; op.infoKeyL = ''; }
-  if (route.open) playLayer(CHAKRAS[route.open.kind === 'petal' ? 0 : route.open.ri]);
+  if (route.open && !sameOpen(was, route.open)) playLayer(CHAKRAS[route.open.kind === 'petal' ? 0 : route.open.ri]);
   pushNext = !opt.fromHash && (!sameOpen(was, route.open) || wasView !== route.view); // set before the page renders: its section tracker writes the hash first
   renderPage(false, opt.block ?? (route.open && route.open.block), opt.keepScroll || (sameOpen(was, route.open) && wasView === route.view));
-  writeRouteHash();
+  renderMega(); writeRouteHash();
 }
 function openedPetal() {
   const o = route.open; if (!o) return null;
   if (o.kind === 'petal') return (rings[0].petals[o.i]) || null;
   if (o.kind === 'ring' && o.task != null) return (rings[o.ri] && rings[o.ri].petals[o.task]) || null;
+  if (o.kind === 'kpi') return (rings[o.ri] && rings[o.ri].petals[o.i]) || null;
   return null;
 }
-const sameOpen = (a, b) => (!a && !b) || (a && b && a.kind === b.kind && a.i === b.i && a.ri === b.ri);
+const sameOpen = (a, b) => (!a && !b) || (a && b && a.kind === b.kind && a.i === b.i && a.ri === b.ri && !!a.menu === !!b.menu);
+const menuOf = pt => pt.ri === 0 ? { kind:'petal', i:pt.i, menu:true } : { kind:'ring', ri:pt.ri, task:pt.i, menu:true };
+const menuPt = () => route.open && route.open.menu && route.view === 'lotus' ? openedPetal() : null;
 function writeRouteHash(block) {
   const o = route.open, x = { v: route.view !== 'lotus' ? route.view : null };
   if (o && o.kind === 'petal') { x.open = mulPetal(o.i) && mulPetal(o.i).key; if (block) x.tab = block; }
   if (o && o.kind === 'ring') { x.ring = CHAKRAS[o.ri].key; if (o.task != null) x.task = o.task; }
+  if (o && o.kind === 'kpi') { if (o.ri === 0) x.open = mulPetal(o.i) && mulPetal(o.i).key; else { x.ring = CHAKRAS[o.ri].key; x.task = o.i; } x.kpi = `${o.g}.${o.k}`; }
+  if (o && o.menu) x.menu = 1;
   writeHash(x);
 }
 function done() { // back to the lotus: the petal glows and a note says what happened
   const o = route.open, s = session; if (!o) return go({ view:'lotus', open:null });
+  if (o.kind === 'kpi') { const pt = openedPetal(); return go({ view:'lotus', open: pt ? menuOf(pt) : null }); }
   go({ view:route.view, open:null });
   setTimeout(() => {
     if (o.kind === 'petal') { const pt = rings[0].petals[o.i]; pt.pulse = 1; pt.glowBoost = 1; }
@@ -588,6 +644,7 @@ function renderCrumbs() {
   parts.push({ t: m ? m.funnel.name : 'Funnel', go:'home' });
   if (!o) parts.push({ t: route.view === 'funnel' ? 'Whole funnel' : 'Daily view' });
   else if (o.kind === 'petal') { const p = mulPetal(o.i); parts.push({ t:'Muladhara', go:'ring0' }, { t: p ? p.name : '', go:'top' }); if (crumbBlock) parts.push({ t: crumbBlock }); }
+  else if (o.kind === 'kpi') { const pt = openedPetal(), gr = megaGroups(pt)[o.g], k = gr && gr.items[o.k]; parts.push({ t: CHAKRAS[o.ri].name, go:'ring0' }, { t: petalName(pt), go:'menu' }); if (k) parts.push({ t: k.label }); }
   else { parts.push({ t: CHAKRAS[o.ri].name, go:'top' }); if (o.task != null) { const t = ringTasks(o.ri)[o.task]; parts.push({ t: t ? t.title : `Task ${o.task + 1}` }); } }
   el.innerHTML = `<span class="status ${statusErr ? 'err' : ''}">${esc(statusText)}</span>`;
   const bar = $('#crumbbar'); if (!bar) return;
@@ -599,17 +656,19 @@ page.addEventListener('click', e => {
   if (b.dataset.go === 'home') return go({ view:'lotus', open:null });
   if (b.dataset.go === 'ring0') return go({ view:'lotus', open:null });
   if (b.dataset.go === 'top') page.scrollTo({ top:0, behavior:'smooth' });
+  if (b.dataset.go === 'menu') return done();
 });
 
 // ---------- the page on the left ----------
 function renderPage(fromData, block, keepScroll) {
   renderCrumbs();
-  const m = state.model, o = route.open, paged = !!o || route.view !== 'lotus';
+  const m = state.model, o = route.open, paged = (!!o && !o.menu) || route.view !== 'lotus';
   if (!paged) { page.classList.remove('in'); clearTimeout(renderPage.t); renderPage.t = setTimeout(() => { if (!document.body.classList.contains('paged')) page.hidden = true; }, 320); return; }
   if (!m) { pgmain.innerHTML = '<p class="muted">Reading the funnel from the CRM</p>'; pgside.innerHTML = ''; page.hidden = false; return; }
   const y = page.scrollTop, focusName = document.activeElement && page.contains(document.activeElement) ? document.activeElement.name : null;
   if (fromData && pgmain.querySelector('form.dirty')) { renderHud(); return; } // never wipe what someone is typing
   if (o && o.kind === 'petal') petalPage(o.i);
+  else if (o && o.kind === 'kpi') kpiPage(o);
   else if (o && o.kind === 'ring') ringPage(o.ri, o.task);
   else if (route.view === 'funnel') funnelPage();
   else dailyPage();
@@ -617,6 +676,7 @@ function renderPage(fromData, block, keepScroll) {
   if (wasHidden) { void page.offsetWidth; page.classList.add('in'); }
   if (keepScroll || fromData) page.scrollTop = y; else page.scrollTop = 0;
   if (!(o && o.kind === 'petal')) page.classList.toggle('wizmode', !!(o && o.kind === 'ring' && view.side));
+  page.classList.toggle('kpimode', !!(o && o.kind === 'kpi'));
   if (block) jumpBlock(block);
   if (focusName) { const f = pgmain.querySelector(`[name="${CSS.escape(focusName)}"]`); if (f) f.focus(); }
   watchSections();
@@ -746,6 +806,55 @@ function ringPage(ri, task) {
     $('#wzback').disabled = k === 0; $('#wznext').textContent = k === ts.length - 1 ? 'Finish this ring' : 'Next task'; $('#wzback').dataset.task = k - 1; $('#wznext').dataset.task = k + 1;
   } else if (task != null) requestAnimationFrame(() => { const s = $(`#blk-t${task}`); if (s) s.scrollIntoView({ block:'start' }); });
 }
+// ---------- a finished petal: its KPI menu on the backing disc, and one KPI as a whole page ----------
+const petalName = pt => !pt ? '' : pt.ri === 0 ? (mulPetal(pt.i) || {}).name || '' : (ringTasks(pt.ri)[pt.i] || {}).title || `Petal ${pt.i + 1}`;
+function megaGroups(pt) { // the menu: the petal's main numbers, then one group per block (KPI 1, KPI 2, KPI 3 ...)
+  if (!pt || !state.model) return [];
+  if (pt.ri === 0) { const p = mulPetal(pt.i); if (!p) return [];
+    const gs = [{ title:'Main numbers', block:null, items:(p.kpis || []).slice(0, 3) }];
+    for (const f of p.flaps || []) gs.push({ title:f.title, block:f.key, items:(f.kpis || []).slice(0, 3) });
+    return gs.filter(g => g.items.length).slice(0, 6); }
+  const t = ringTasks(pt.ri)[pt.i]; if (!t) return [];
+  const items = t.metric ? [{ label:t.metric.label, value:t.metric.value, unit:t.metric.unit, target:t.metric.target }] : [];
+  items.push({ label:'Progress', value: t.done ? 1 : (t.progress || 0), unit:'pct' });
+  return [{ title:t.title, block:t.block || null, items }];
+}
+function renderMega() {
+  const el = $('#mega'), pt = menuPt(); document.body.classList.toggle('menu', !!pt);
+  if (!pt) { clearTimeout(renderMega.t); renderMega.t = setTimeout(() => { if (!menuPt()) { el.hidden = true; el.innerHTML = ''; } }, 360); return; }
+  clearTimeout(renderMega.t);
+  const gs = megaGroups(pt), c = rings[pt.ri].c, cost = g => g.items.length + 1, total = gs.reduce((n, g) => n + cost(g), 3); // balance the two panels by rows (the header counts as 3)
+  let half = 0, acc = 3; while (half < gs.length && acc + cost(gs[half]) <= total / 2 + 1) acc += cost(gs[half++]); half = Math.max(1, half) + 1;
+  const grp = (g, gi) => `<div class="mg"><h5>${esc(g.title)}</h5>${g.items.map((k, ki) => `<button type="button" data-kpi="${gi}.${ki}"><span>${esc(k.label)}</span><b>${esc(fmt(k.value, k.unit, k.currency))}</b></button>`).join('')}</div>`;
+  const head = `<div class="mhead"><i>${petalNum(pt)}</i><div><b>${esc(petalName(pt))}</b><small>${esc(c.name)} · ${pt.ri === 0 ? 'all 4 blocks lit' : 'done'}</small></div></div>`;
+  const acts = `<div class="mact"><button type="button" class="go alt" data-medit="1">Edit the setup</button><button type="button" class="go alt" data-mclose="1">Close</button></div>`;
+  el.style.setProperty('--c', c[state.palette]);
+  el.innerHTML = `<div class="mp" id="mpA">${head}${gs.slice(0, half - 1).map((g, k) => grp(g, k)).join('')}</div><div class="mp" id="mpB">${gs.slice(half - 1).map((g, k) => grp(g, k + half - 1)).join('')}${acts}</div>`;
+  el.hidden = false;
+}
+$('#mega').addEventListener('click', e => {
+  const pt = menuPt(); if (!pt) return;
+  const k = e.target.closest('[data-kpi]'); if (k) return openKpi(k.dataset.kpi);
+  if (e.target.closest('[data-medit]')) return go({ view:'lotus', open: pt.ri === 0 ? { kind:'petal', i:pt.i } : { kind:'ring', ri:pt.ri, task:pt.i } });
+  if (e.target.closest('[data-mclose]')) return go({ view:'lotus', open:null });
+});
+function openKpi(s) { const pt = openedPetal(); if (!pt) return; const [g, k] = String(s).split('.').map(Number); go({ view:'lotus', open:{ kind:'kpi', ri:pt.ri, i:pt.i, g:g || 0, k:k || 0 } }, { keepScroll:false }); }
+function kpiPage(o) {
+  const pt = openedPetal(), gs = megaGroups(pt), gi = gs[o.g] ? o.g : 0, gr = gs[gi], ki = gr && gr.items[o.k] ? o.k : 0, k = gr && gr.items[ki], c = CHAKRAS[o.ri]; tint(o.ri);
+  const name = petalName(pt), p = o.ri === 0 ? mulPetal(o.i) : null, f = p && gr && gr.block ? (p.flaps || []).find(x => x.key === gr.block) : null, t = o.ri ? ringTasks(o.ri)[o.i] : null;
+  if (!k) { pgmain.innerHTML = `<header class="ph">${eyebrow(c)}<h1>${esc(name)}</h1><p class="lede">The CRM has no numbers for this petal yet.</p></header><footer class="pf"><button type="button" class="go big" data-done="1">Back to the petal</button></footer>`; pgside.innerHTML = ''; return; }
+  const b = kbox(k), bt = benchTxt(k);
+  pgmain.innerHTML = `<header class="ph">${eyebrow(c)}<p class="kfrom"><i>${petalNum(pt)}</i>${esc(name)} · ${esc(gr.title)}</p><h1>${esc(k.label)}</h1>
+      <div class="kbig ${b.none ? 'none' : ''}"><b>${esc(b.v)}</b>${bt ? `<small>${esc(bt)}</small>` : ''}</div>
+      ${b.q != null ? `<div class="prog"><s style="width:${Math.min(100, b.q * 100).toFixed(0)}%"></s></div><p class="kof">${esc(b.of)}</p>` : ''}
+      <nav class="ktabs" aria-label="${esc(gr.title)}">${gr.items.map((x, n) => `<button type="button" data-kpi="${gi}.${n}" class="${n === ki ? 'on' : ''}"><span>${esc(x.label)}</span><b>${esc(fmt(x.value, x.unit, x.currency))}</b></button>`).join('')}</nav></header>
+    ${f ? `<section class="blk ${f.done ? 'is-done' : ''}"><div class="bh"><div class="bt"><h2>${esc(f.title)}</h2>${f.why ? `<p class="why">${esc(f.why)}</p>` : ''}</div><span class="state ${f.done ? 'done' : ''}">${f.done ? 'Lit' : 'To do'}</span></div>
+      <p class="stat">${esc(f.status)}</p>${f.outputs && f.outputs.length ? `<h3>Current outputs</h3><dl class="kv">${f.outputs.map(([x, y]) => `<dt>${esc(x)}</dt><dd>${esc(y)}</dd>`).join('')}</dl>` : ''}
+      ${f.items && f.items.length ? `<h3>${esc(f.items_title || 'Parts')}</h3><div class="items">${f.items.map(itemHtml).join('')}</div>` : ''}</section>` : ''}
+    ${t ? taskHtml(t, o.i) : ''}
+    <footer class="pf"><button type="button" class="go big" data-done="1">Back to the petal</button>${p ? `<button type="button" class="go alt" data-petal="${o.i}" data-block="${esc(gr.block || '')}">Edit ${esc(f ? f.title.toLowerCase() : 'the setup')}</button>` : ''}<a class="crm" href="${esc((f && f.open) || state.model.crm)}" target="_blank" rel="noopener">Open in the CRM ↗</a></footer>`;
+  pgside.innerHTML = `<div class="sidecard kmenu"><h4><i style="background:${c[state.palette]}">${petalNum(pt)}</i>${esc(name)}</h4>${gs.map((g2, a) => `<h5>${esc(g2.title)}</h5><ol class="bnav">${g2.items.map((x, n) => `<li><button type="button" data-kpi="${a}.${n}" class="${a === gi && n === ki ? 'here' : ''}"><span>${esc(x.label)}</span><b>${esc(fmt(x.value, x.unit, x.currency))}</b></button></li>`).join('')}</ol>`).join('')}<button type="button" class="go big" data-done="1">Back to the petal</button></div>`;
+}
 function taskHtml(t, k) {
   const eng = state.model.petals.find(p => p.key === t.engine), ei = state.model.petals.indexOf(eng);
   return `<section class="blk ${t.done ? 'is-done' : ''}" id="blk-t${k}" data-k="t${k}" data-rk="t.${esc(t.key || t.title)}" data-title="${esc(t.title)}"><div class="bh"><span class="num">${String(k + 1).padStart(2, '0')}</span><div class="bt"><h2>${esc(t.title)}</h2>${t.why ? `<p class="why">${esc(t.why)}</p>` : ''}</div><span class="state ${t.done ? 'done' : ''}">${t.done ? 'Done' : 'To do'}</span></div>
@@ -792,6 +901,7 @@ function dailyPage() {
 let saveCount = 0;
 page.addEventListener('click', e => {
   if (e.target.closest('[data-done]')) return done();
+  const kq = e.target.closest('[data-kpi]'); if (kq) { const [g, k] = kq.dataset.kpi.split('.').map(Number); return go({ view:'lotus', open:{ ...route.open, g, k } }); }
   const v = e.target.closest('[data-v]'); if (v && !v.closest('#views')) return go({ view:v.dataset.v, open:null });
   const j = e.target.closest('[data-jump]'); if (j) { jumpBlock(j.dataset.jump, true); return; }
   if (e.target.closest('#wzskip')) return wizMove(1);
@@ -823,7 +933,6 @@ page.addEventListener('submit', e => {
 const resMsg = {}; // the last save result per block, kept across re-renders
 const resHtml = rk => { const r = resMsg[rk]; return `<p class="res ${r ? r.cls : ''}" aria-live="polite">${r ? r.html : ''}</p>`; };
 // ---------- one petal after another: when a save completes a block or a petal, the next one opens by itself ----------
-const ENGINE_ORDER = ['traffic', 'reminder', 'sales', 'nurture']; // the order a lead moves through the funnel
 function progressOf(o) {
   if (!o || !state.model) return null;
   if (o.kind === 'petal') { const p = mulPetal(o.i); return p ? { blocks:p.blocks, done:(p.flaps || []).filter(f => f.done).map(f => f.key) } : null; }
@@ -842,16 +951,17 @@ function autoNext(o, before) {
   if (o.kind === 'petal') {
     const p = mulPetal(o.i), newly = after.done.filter(k => !before.done.includes(k));
     if (!newly.length && after.blocks <= before.blocks) return; // nothing new lit: stay on this block
-    if (after.blocks >= 4) { next = nextOpen(); msg = `${esc(p.name)} is fully lit.`; }
+    if (after.blocks >= 4) { next = nextOpen(); msg = next && next.kind === 'ring' ? `${esc(p.name)} is lit, and with it all of Muladhara.` : `${esc(p.name)} is fully lit.`; }
     else { const f = (p.flaps || []).find(x => !x.done); if (f) { next = { kind:'petal', i:o.i, block:f.key }; msg = `Block lit. Next: ${esc(f.title)}.`; } }
   } else if (after.done && !before.done) { next = nextOpen(); msg = 'Task done.'; }
   if (!next) { if (msg) note(`${msg} Every petal is lit.`); return; }
-  const nm = next.kind === 'petal' ? mulPetal(next.i).name : ringTasks(next.ri)[next.task].title;
+  const nm = next.kind === 'petal' ? mulPetal(next.i).name : `${CHAKRAS[next.ri].name} petal ${next.task + 1}: ${ringTasks(next.ri)[next.task].title}`;
   note(next.kind === 'petal' && next.i === o.i ? msg : `${msg} Opening ${esc(nm)} next.`);
+  const wait = moment ? Math.max(700, (MOMENT_END - moment.t) * 1000 + 200) : 1400; // a lit ring finishes its moment first
   setTimeout(() => { if (!sameOpen(o, route.open)) return; // the person moved on themselves
     if (next.kind === 'petal' && next.i === o.i) { jumpBlock(next.block, true); return; }
     go({ view:route.view, open: next.kind === 'petal' ? { kind:'petal', i:next.i } : { kind:'ring', ri:next.ri, task:next.task } }, { block: next.block || null });
-  }, 1400);
+  }, wait);
 }
 async function act(action, args, btn, what) {
   const box = btn && btn.closest('[data-rk]'), rk = box && box.dataset.rk, res = box && box.querySelector(':scope > .res, .res');
@@ -867,8 +977,9 @@ async function act(action, args, btn, what) {
     if (box) box.classList.remove('dirty');
     if (o && o.kind === 'petal') { rings[0].petals[o.i].pulse = 1; }
     const before = progressOf(o);
-    if (o && o.kind === 'petal' && wizOn() && box && box.matches('form.act')) { const p = mulPetal(o.i); WZ[p.key] = nextBlockStep(p, box.dataset.block); }
-    await loadModel(true);
+    if (o && o.kind === 'petal' && wizOn() && box && box.matches('form.act')) { const p = mulPetal(o.i); WZ[p.key] = nextBlockStep(p, box.dataset.block);
+      const nb = $('#wznext'); if (nb) { nb.disabled = false; nb.classList.remove('busy'); } applyWizard(); } // the next question shows as soon as the CRM confirms; the reload follows
+    momentArmed++; try { await loadModel(true); } finally { momentArmed--; }
     autoNext(o, before);
   } else {
     const msg = j.error || 'The CRM refused that change';
@@ -889,7 +1000,7 @@ function watchSections() {
     const line = page.getBoundingClientRect().top + page.clientHeight * 0.3; let cur = secs[0];
     for (const s of secs) if (s.getBoundingClientRect().top <= line) cur = s;
     const t = cur.dataset.title; if (t && t !== crumbBlock) { crumbBlock = t; renderCrumbs(); if (route.open && route.open.kind === 'petal') writeRouteHash(cur.dataset.k); }
-    document.querySelectorAll('.bnav button').forEach(b => b.classList.toggle('here', b.dataset.jump === cur.dataset.k)); };
+    document.querySelectorAll('.bnav button[data-jump]').forEach(b => b.classList.toggle('here', b.dataset.jump === cur.dataset.k)); };
   let raf = 0; const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; pick(); }); };
   page.removeEventListener('scroll', page._onScroll || onScroll); page._onScroll = onScroll; page.addEventListener('scroll', onScroll, { passive:true });
   io = { disconnect() {} }; pick();
@@ -900,7 +1011,8 @@ $('#funnel').addEventListener('change', e => { if (e.target.value === '__new') {
 $('#lrefresh').addEventListener('click', () => { pgmain.querySelectorAll('.dirty').forEach(f => f.classList.remove('dirty')); loadModel(true); }); // Refresh always shows the CRM again
 $('#palette').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.palette = b.dataset.p; applyPalette(); writeRouteHash(); });
 const sBtn = $('#sound');
-sBtn.addEventListener('click', () => { soundOn = !soundOn; sBtn.classList.toggle('on', soundOn); sBtn.textContent = soundOn ? 'Sound on' : 'Sound off'; sBtn.setAttribute('aria-pressed', soundOn);
+const syncSound = () => { sBtn.classList.toggle('on', soundOn); sBtn.textContent = soundOn ? 'Sound on' : 'Sound off'; sBtn.setAttribute('aria-pressed', soundOn); }; syncSound();
+sBtn.addEventListener('click', () => { soundOn = !soundOn; store.set('lotus.sound', soundOn ? 'on' : 'off'); syncSound();
   if (soundOn) { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } });
 function applyPalette() {
   rings.forEach(r => r.petals.forEach(pt => pt.mat.userData.u.uTint.value.set(r.c[state.palette])));
@@ -919,7 +1031,7 @@ const allMeshes = rings.flatMap(r => r.petals.map(p => p.mesh));
 function pickAt(x, y) {
   mouse.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
   const op = openedPetal(), live = LEAVES.filter(l => l.inf && l.t > 0.6).map(l => l.mesh);
-  for (const set of [op ? [op.mesh] : [], live, allMeshes]) for (const h of ray.intersectObjects(set, false)) { if (!h.uv || alphaAt(h.uv) < 0.5) continue; return h.object.userData.pt; }
+  for (const set of [op && op.mesh.visible ? [op.mesh] : [], live, allMeshes.filter(m => m.visible)]) for (const h of ray.intersectObjects(set, false)) { if (!h.uv || alphaAt(h.uv) < 0.5) continue; return h.object.userData.pt; }
   return null;
 }
 function hoverAt(e, el) { let p = pickAt(e.clientX, e.clientY); if (p && p.leaf) { el.style.cursor = p.inf.block ? 'pointer' : 'default'; el.title = p.inf.title; if (hover) hover.liftTarget = 0; hover = null; return; } if (hover && hover !== p) hover.liftTarget = 0; hover = p; if (p) p.liftTarget = 1; el.style.cursor = p ? 'pointer' : 'default';
@@ -927,13 +1039,18 @@ function hoverAt(e, el) { let p = pickAt(e.clientX, e.clientY); if (p && p.leaf)
 const unhover = () => { if (hover) hover.liftTarget = 0; hover = null; };
 for (const el of [canvas, $('#dock')]) {
   el.addEventListener('pointermove', e => hoverAt(e, el)); el.addEventListener('pointerleave', unhover);
-  el.addEventListener('click', e => { const p = pickAt(e.clientX, e.clientY); if (!p || !state.model) { if (el.id === 'dock' && !p) done(); return; } clickPetal(p); });
+  el.addEventListener('click', e => { const p = pickAt(e.clientX, e.clientY); if (!p || !state.model) { if ((el.id === 'dock' && !p) || menuPt()) done(); return; } clickPetal(p); });
 }
 function clickPetal(p) {
-  if (p.leaf) { if (p.inf && p.inf.block) jumpBlock(p.inf.block, true); return; } if (p.ri === 0) go({ view:route.view, open:{ kind:'petal', i:p.i } }); else go({ view:route.view, open:{ kind:'ring', ri:p.ri, task:p.i } }); }
+  if (p.leaf) { if (p.inf && p.inf.block) jumpBlock(p.inf.block, true); return; }
+  // a finished petal opens its KPI menu on the lotus (the fortune teller); an unfinished one opens its setup in the sidebar
+  if (p.complete && !(view.side && openedPetal() === p)) { if (menuPt() === p) return go({ view:'lotus', open:null }); return go({ view:'lotus', open:menuOf(p) }); }
+  if (p.ri === 0) go({ view:route.view, open:{ kind:'petal', i:p.i } }); else go({ view:route.view, open:{ kind:'ring', ri:p.ri, task:p.i } }); }
 
 // ---------- camera: the lotus in the middle, or small in the floating dock at the top right ----------
-const EXTENT = Math.max(...CHAKRAS.map(c => c.r + c.len * Math.cos(D2R(c.tilt)))) * 1.04;
+// the rings that show fill the screen; upright inner petals rise toward the camera and draw larger, so they get more room (tips and numbers stay clear of the bars)
+const extOf = a => Math.max(...CHAKRAS.slice(0, a + 1).map(c => (c.r + c.len * Math.cos(D2R(c.tilt))) * (1.04 + 0.72 * Math.sin(D2R(c.tilt)))));
+const ext = { v:extOf(0) }, pan = { x:0, y:0, tx:0, ty:0 }; let menuT = 0;
 const view = { t:0, target:0, side:false }, cam = { px:1, pxHome:1 };
 let topH = 120;
 function measureTop() { const r = $('#hud').getBoundingClientRect(); topH = r.height ? r.bottom : 72; document.documentElement.style.setProperty('--trw', $('#tools').offsetWidth + 'px'); document.documentElement.style.setProperty('--top', topH + 'px'); }
@@ -943,10 +1060,10 @@ function placeCamera() {
   const w = innerWidth, h = innerHeight, e = view.t < 0.5 ? 4 * view.t ** 3 : 1 - (-2 * view.t + 2) ** 3 / 2;
   const homeX = w / 2, homeY = (topH + h) / 2 - 4, homePx = Math.max(120, Math.min(w - 40, h - topH - 24) / 2); // the lotus is the screen: the pills float on it
   let D = dockSize(), dockX = w - 24 - D / 2, dockY = topH + 16 + D / 2, dockPx = D / 2 * 0.72; // petals rise toward the camera, so the flower draws larger than EXTENT
-  if (view.side && w >= 860) { const S = sideW(); dockX = (w - S) / 2; dockY = (topH + h) / 2; dockPx = Math.max(140, Math.min(w - S - 40, h - topH - 16) / 2 * 1.02); } // open petal: the lotus stays big beside the sidebar
-  const cx = homeX + (dockX - homeX) * e, cy = homeY + (dockY - homeY) * e, px = homePx + (dockPx - homePx) * e;
+  if (view.side && w >= 860) { const S = sideW(); dockX = (w - S) / 2; dockY = (topH + h) / 2; dockPx = Math.max(140, Math.min(w - S - 40, h - topH - 16) / 2 * 0.94); } // open petal: the lotus stays big beside the sidebar
+  const cx = homeX + (dockX - homeX) * e + pan.x, cy = homeY + (dockY - homeY) * e + pan.y, px = (homePx + (dockPx - homePx) * e) * (1 - 0.1 * menuT); // the menu steps back a little so its disc fits
   cam.px = px; cam.pxHome = homePx;
-  const fov = D2R(camera.fov), dist = EXTENT * (h / 2) / (px * Math.tan(fov / 2));
+  const fov = D2R(camera.fov), dist = ext.v * (h / 2) / (px * Math.tan(fov / 2));
   camera.position.set(0, dist, 0.001); camera.lookAt(0, 0, 0);
   camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h); camera.updateProjectionMatrix();
   const dk = document.documentElement.style; dk.setProperty('--dock', D + 'px');
@@ -954,17 +1071,50 @@ function placeCamera() {
 function resize() { const w = innerWidth, h = innerHeight; decalGen++; renderer.setSize(w, h, false); camera.aspect = w / h; measureTop(); placeCamera(); }
 addEventListener('resize', resize); resize();
 
+// ---------- the ring moment: a save lights a ring; its chant and title play, the lotus turns, the lit ring compresses and the next one grows in ----------
+let moment = null, momentRot = 0, menuRot = 0; const MOMENT_END = 4.1;
+const wrapPi = a => ((a % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI;
+function startMoment(from, to, demo) {
+  moment = { t:0, from, to, demo:!!demo };
+  const c = CHAKRAS[from], n = CHAKRAS[to], el = $('#moment');
+  el.innerHTML = `<i style="background:${c[state.palette]}"></i><b>${esc(c.name)}</b><span>${c.bija} · ${c.hz} Hz · ${esc(c.element)} · lit</span><small>${esc(n.name)} opens next: ${n.petals} petals</small>`;
+  el.hidden = false; el.classList.remove('in'); void el.offsetWidth; el.classList.add('in');
+  clearTimeout(startMoment.t); startMoment.t = setTimeout(() => { el.hidden = true; el.classList.remove('in'); }, MOMENT_END * 1000 + 300);
+  drawYantra(c, true); chantFor(c);
+}
+function stepMoment(dt) {
+  const m = moment; m.t += dt; const t = m.t, k = Math.min(1, Math.max(0, (t - 0.35) / 2.5)), e = k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+  momentRot = e * Math.PI * 2; // one full turn, so the engines end where they started
+  rings[m.from].petals.forEach(pt => { pt.compT = t > 0.8 ? 1 : 0; });
+  rings[m.to].petals.forEach((pt, i) => { pt.showT = t > 1.9 + i * 0.09 ? 1 : 0; });
+  if (t >= MOMENT_END) { momentRot = 0; moment = null; if (state.model) applyModel(false); } // back to what the data says
+}
+
 // ---------- loop ----------
 const approach = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-rate * dt));
 let last = performance.now(), clock = 0;
 function frame(now) {
   const dt = Math.min(0.25, (now - last) / 1000); last = now; clock += dt;
   const dv = view.target - view.t; view.t = Math.abs(dv) < 0.002 ? view.target : view.t + Math.sign(dv) * Math.min(Math.abs(dv), dt / 0.75);
+  if (moment) stepMoment(dt);
+  ext.v = approach(ext.v, extOf(moment ? (moment.t > 1.5 ? moment.to : moment.from) : (state.model ? activeRing() : 0)), 2.4, dt);
+  const mp = menuPt(); menuT = approach(menuT, mp ? 1 : 0, 7, dt); if (!mp) { pan.tx = 0; pan.ty = 0; }
+  // the clicked petal comes to the top: the lotus turns until it points up (and stays turned on its KPI page)
+  const up = mp || (route.open && route.open.kind === 'kpi' ? openedPetal() : null);
+  if (!up) menuRot = wrapPi(menuRot); // never unwinds more than half a turn
+  const rotTo = up ? menuRot + wrapPi(Math.PI - up.arm.rotation.y - menuRot) : 0;
+  menuRot = approach(menuRot, rotTo, 3.4, dt); flower.rotation.y = momentRot + menuRot;
+  if (!moment && Math.abs(rotTo - menuRot) < 0.01) { const rk = Math.round(wrapPi(menuRot) * 30); if (rk !== rotKey) { rotKey = rk; decalGen++; } }
+  pan.x = approach(pan.x, pan.tx, 4, dt); pan.y = approach(pan.y, pan.ty, 4, dt);
   placeCamera();
   const b = 1 + 0.005 * Math.sin(clock * Math.PI * 2 / 6); flower.scale.set(b, 1, b);
+  if (mp) { const c = rings[mp.ri].c; if (backing.parent !== mp.arm) mp.arm.add(backing); backing.position.set(0, 0, c.r + 0.56 * c.len * Math.cos(D2R(c.tilt))); backing.scale.setScalar((innerWidth < 700 ? 2.6 : 1.2) * c.len); backing.material.uniforms.uTint.value.set(c[state.palette]); } // phones: the disc covers the screen
+  backing.material.uniforms.uA.value = menuT; backing.visible = menuT > 0.01;
   const frac = litBlocks() / 16; cupGlow.material.uniforms.uA.value = 0.32 + 0.4 * frac + 0.05 * Math.sin(clock * 2);
   rings.forEach((r, ri) => r.petals.forEach((pt, pi) => {
     const d = pt.target - pt.fill; pt.fill = Math.abs(d) < 0.001 ? pt.target : pt.fill + Math.sign(d) * Math.min(Math.abs(d), dt * 0.6 * (1 - 0.3 * pi / r.petals.length));
+    pt.show = approach(pt.show, pt.showT, 4.2, dt); pt.comp = approach(pt.comp, up === pt ? 0 : pt.compT, 2.6, dt); pt.sel = approach(pt.sel, Math.max(pt.selT, pt.openT), 3, dt);
+    pt.mesh.visible = pt.show > 0.01;
     pt.fade = approach(pt.fade, pt.fadeT, 3, dt); pt.active = approach(pt.active, pt.activeT, 3, dt); pt.lift = approach(pt.lift, pt.liftTarget, 14, dt); pt.open = approach(pt.open, pt.openT, 4.5, dt);
     pt.blink = approach(pt.blink || 0, pt.blinkT || 0, 6, dt); pt.glowBoost = Math.max(0, (pt.glowBoost || 0) - dt * 0.4);
     pt.pulse = Math.max(0, pt.pulse - dt * 0.7);
@@ -973,20 +1123,21 @@ function frame(now) {
     const base = ri === 0 ? 0.3 * pt.fill + 0.3 * Math.floor(pt.fill * 4 + 1e-3) / 4 : 0.18 * pt.fill * (1 - pt.fade);
     const blink = pt.blink * (0.5 + 0.5 * Math.sin(clock * 5.2)) * (0.75 - 0.5 * pt.open);
     u.uGlow.value = base + pt.active * 0.06 * (1 + Math.sin(clock * 2.2 + pi)) + pt.pulse * 0.8 + pt.lift * 0.15 + blink + pt.glowBoost * 0.5;
-    u.uFill.value = pt.fill; u.uFade.value = Math.max(0, pt.fade - pt.blink * pt.fade);
+    u.uFill.value = pt.fill; u.uFade.value = Math.max(0, pt.fade - pt.blink * pt.fade - pt.sel * pt.fade); u.uSel.value = pt.sel * (1 - pt.fill) * (0.85 + 0.15 * Math.sin(clock * 2.4));
     // the opened petal expands in place: it flattens toward the viewer, rises over its neighbours and grows (outer petals also widen to hold their numbers)
     const o = pt.open, eo = o * o * (3 - 2 * o);
-    pt.tiltG.rotation.x = -D2R((pt.baseTilt - pt.lift * 5 - pt.active * 2 - pt.blink * 2) * (1 - 0.12 * eo)); // turns a little toward the viewer around its own base
+    pt.tiltG.rotation.x = -D2R((pt.baseTilt - pt.lift * 5 - pt.active * 2 - pt.blink * 2) * (1 - 0.12 * eo) + 26 * pt.comp); // turns a little toward the viewer around its own base; a lit ring closes up
     pt.arm.position.y = pt.baseY + pt.lift * 0.05 + pt.active * 0.02 + pt.blink * 0.02; // the base never moves: the petal grows out of its own foundation point
     const sc = 1 + pt.active * 0.03 + pt.lift * 0.02 + eo * (ri === 0 ? 0.19 : 0.19); // at most 1.75x the petal's area (checked on screen)
-    pt.mesh.scale.set(sc * (1 + eo * (ri === 0 ? 0 : 0.08)), sc, sc);
+    const sh = pt.show < 1 ? 1 - Math.pow(1 - pt.show, 3) : 1, cm = (1 - 0.3 * pt.comp) * sh; // grows in from its base when its ring is revealed; compresses once lit
+    pt.mesh.scale.set(sc * (1 + eo * (ri === 0 ? 0 : 0.08)) * cm, sc * cm, sc * cm);
     // the opened petal paints over its own ring and every ring behind it, and stays under the inner rings in front of it
-    pt.mesh.renderOrder = o > 0.01 ? pt.baseOrder - (pt.baseOrder % 10) + 9 : pt.baseOrder; pt.mat.depthTest = !(o > 0.35); pt.mat.depthWrite = !(o > 0.35); pt.mesh.receiveShadow = !(o > 0.35);
+    pt.mesh.renderOrder = mp === pt && o > 0.01 ? 120 : o > 0.01 ? pt.baseOrder - (pt.baseOrder % 10) + 9 : pt.baseOrder; pt.mat.depthTest = !(o > 0.35); pt.mat.depthWrite = !(o > 0.35); pt.mesh.receiveShadow = !(o > 0.35); // on the menu the petal comes to the very front, over its disc
     if (o > 0.96 && pt.openT === 1) drawInfo(pt, true);
     // the collapsed boxes fade out while the petal opens, then the opened petal's larger boxes fade in (and back on close)
     const useL = pt.openT === 1 && o > 0.5;
     u.uInfo.value = useL ? (pt.infoL || blankTex) : (pt.infoS || blankTex);
-    const tgt = pt.openT === 1 ? (o > 0.96 && pt.infoL ? 1 : 0) : (o < 0.05 && pt.infoS ? 1 - 0.45 * pt.fade : 0);
+    const tgt = (pt.openT === 1 ? (o > 0.96 && pt.infoL ? 1 : 0) : (o < 0.05 && pt.infoS ? 1 - 0.45 * pt.fade : 0)) * (1 - pt.comp); // a lit, compressed ring drops its boxes
     u.uInfoA.value = approach(u.uInfoA.value, tgt, 7, dt);
   }));
   drawCollapsed(); syncLeaves(dt); renderer.render(scene, camera); placeOverlay();
@@ -999,13 +1150,17 @@ applyPalette(); renderRail();
 await loadFunnels(); await loadModel();
 // deep links for review: #open=traffic, #open=traffic&tab=domains, #ring=ana, #ring=ana&task=3, #v=funnel, #v=daily
 function routeFromHash(H, fromHash) {
-  const o = H.get('open'), tb = H.get('tab'), rg = H.get('ring'), tk = H.get('task'), v = H.get('v'), opt = { fromHash };
+  const o = H.get('open'), tb = H.get('tab'), rg = H.get('ring'), tk = H.get('task'), v = H.get('v'), opt = { fromHash }, mn = H.get('menu') === '1', kp = /^\d+\.\d+$/.test(H.get('kpi') || '') ? H.get('kpi').split('.').map(Number) : null;
   const view = v === 'funnel' || v === 'daily' ? v : 'lotus';
   const pi = state.model ? state.model.petals.findIndex(p => p.key === o) : -1;
-  if (pi >= 0) go({ view, open:{ kind:'petal', i:pi } }, { ...opt, block: tb || null });
-  else if (rg) { const ri = CHAKRAS.findIndex(c => c.key === rg); if (ri === 0) go({ view, open:{ kind:'petal', i:3 } }, opt); else if (ri > 0) { const n = tk != null && /^\d+$/.test(tk) && +tk < CHAKRAS[ri].petals ? +tk : null; go({ view, open:{ kind:'ring', ri, task:n } }, opt); } else go({ view, open:null }, opt); }
+  const fin = (ri, i) => { const pt = rings[ri] && rings[ri].petals[i]; return !!pt && pt.complete && pt.showT === 1; };
+  if (pi >= 0 && kp && fin(0, pi)) go({ view:'lotus', open:{ kind:'kpi', ri:0, i:pi, g:kp[0], k:kp[1] } }, opt);
+  else if (pi >= 0 && mn && fin(0, pi)) go({ view:'lotus', open:{ kind:'petal', i:pi, menu:true } }, opt);
+  else if (pi >= 0) go({ view, open:{ kind:'petal', i:pi } }, { ...opt, block: tb || null });
+  else if (rg) { const ri = CHAKRAS.findIndex(c => c.key === rg); if (ri === 0) go({ view, open:{ kind:'petal', i:3 } }, opt); else if (ri > 0) { const n = tk != null && /^\d+$/.test(tk) && +tk < CHAKRAS[ri].petals ? +tk : null; if (n != null && kp && fin(ri, n)) go({ view:'lotus', open:{ kind:'kpi', ri, i:n, g:kp[0], k:kp[1] } }, opt); else if (n != null && mn && fin(ri, n)) go({ view:'lotus', open:{ kind:'ring', ri, task:n, menu:true } }, opt); else go({ view, open:{ kind:'ring', ri, task:n } }, opt); } else go({ view, open:null }, opt); }
   else go({ view, open:null }, opt);
 }
 routeFromHash(H, true);
+if (H.get('demo') === 'ring') setTimeout(() => { const a = activeRing(); if (a < rings.length - 1) startMoment(a, a + 1, true); }, 1200); // review link: plays the ring moment without changing the funnel
 addEventListener('popstate', () => { if (state.model) routeFromHash(new URLSearchParams(location.hash.slice(1)), true); });
-window.__lotus = { rings, state, CHAKRAS, pickAt, screenOf, go, done, route, view, clickPetal, activeRing, litBlocks, act, autoNext, progressOf, nextOpen, uvScreen };
+window.__lotus = { rings, state, CHAKRAS, pickAt, screenOf, go, done, route, view, clickPetal, activeRing, litBlocks, act, autoNext, progressOf, nextOpen, uvScreen, applyModel, startMoment, megaGroups, menuPt, openKpi, ext, get moment() { return moment; }, arm() { momentArmed++; setTimeout(() => momentArmed--, 0); } };
