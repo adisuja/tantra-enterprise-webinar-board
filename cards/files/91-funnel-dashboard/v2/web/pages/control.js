@@ -782,7 +782,7 @@
           const st = (sq.steps || []).find(z => z.n === r.n) || {};
           const V = st.vars && st.vars.length ? st.vars : [{ label: 'As sent', kind: r.pv.kind, subject: r.pv.subject, text: r.pv.text, image: st.image, template: st.template, k: { sent: st.sent, failed: st.failed, skipped: st.skipped, clicks: st.clicks } }];
           return { key: `${name}|${r.n}`, title: `Step ${r.n} of ${total || r.n}`, ch: CHN[st.channel] || KINDN[r.pv.kind] || '', when: whenText(st.wait), draft: st.draft,
-            vars: V.map(va => ({ label: va.label, draft: va.draft, note: va.note, pv: { kind: va.kind || r.pv.kind, subject: va.subject, text: va.text || '', image: va.image || null, template: va.template || null }, sender: S[va.kind || r.pv.kind], kp: va.k && !va.draft ? KPI_STEP(va.k) : null })) };
+            vars: V.map(va => ({ label: va.label, draft: va.draft, note: va.note, pv: { kind: va.kind || r.pv.kind, subject: va.subject, text: va.text || '', image: va.image || null, template: va.template || null, buttons: va.buttons || [] }, sender: S[va.kind || r.pv.kind], kp: va.k && !va.draft ? KPI_STEP(va.k) : null })) };
         });
         const on = steps.length, chn = steps[0] ? steps[0].ch : '';
         G.push({ title: name, sub: `${sq.status || ''}${sq.status ? ' · ' : ''}${on} ${chn} step${on === 1 ? '' : 's'}${total ? ` of ${total} in the sequence` : ''}`, steps });
@@ -1395,7 +1395,7 @@
     $('#app').innerHTML = `<div class="hd"><div><span class="k">Control Panel · ${ONE() ? esc(WL()) + ' webinar' : 'all webinars'}</span><h1>${esc(m.funnel.name)}</h1></div>
         <div class="hs"><button type="button" class="cp-btn" data-fold="none">Open every stage</button><button type="button" class="cp-btn" data-fold="all">Fold every stage</button><button type="button" class="cp-btn" id="cmode" aria-pressed="${COMPACT}">${COMPACT ? 'Show full boxes' : 'Show compact boxes'}</button><button type="button" class="cp-btn" id="revm">Revenue method</button><span class="pl on">${done} live</span><span class="pl off">${todo} to do or setup left</span>${alerts.length ? `<button type="button" class="pl off al" id="alerts">${alerts.length} alert${alerts.length > 1 ? 's' : ''}</button>` : ''}</div></div>
       ${ONE() ? `<p class="scope">Every number is for the <b>${esc(WL())} webinar</b>: its invites, its registrants and what they did at it; page traffic from the day after the previous session up to this one. Senders, LinkedIn, content, sequences and the CRM's KPI terms cover all webinars. <a href="?webinar=all" data-w="all">Show all webinars</a></p>` : ''}
-      ${statusHtml(c)}${goalHtml(c.plan)}
+      ${window.CPPlan ? window.CPPlan.html(M) : ''}${statusHtml(c)}${goalHtml(c.plan)}
       <div class="legend"><span><i class="lg-cold"></i>Cold traffic flow: calendar invites to ${COLD}</span><span><i class="lg-warm"></i>Warm traffic flow: every other channel to ${WARM.join(' and ')}</span><span><i class="lg-n"></i>Shared path</span><span><i class="lg-x"></i>To do or pointing at the wrong flow</span><span class="mu">Scroll sideways for every channel. Click a box for the detail, a link to copy it.</span></div>
       <div class="map" id="map"><div class="grid" id="grid" style="--cols:${COLS.length}"><svg class="wires" id="wires" aria-hidden="true"></svg>
         ${rows}</div></div>
@@ -1426,22 +1426,153 @@
     svg.innerHTML = out;
   }
 
-  // ---------------------------------------------------------------- iPhone previews of every template
-  const tok = s => esc(s).replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_, k) => `<span class="tok">${esc(k.replace(/_/g, ' '))}</span>`).replace(/(https?:\/\/[^\s<]+)/g, '<u>$1</u>');
-  const para = s => tok(s).replace(/([.!?])\s+(?=[A-Z0-9])/g, '$1<br><br>');
+  // ---------------------------------------------------------------- Native iOS screens for every message (11 Dec 2026, Adi)
+  // Each message is drawn the way its own iOS app shows it: Gmail for email, Messages for SMS, WhatsApp, Google Calendar for
+  // invites, LinkedIn messaging, the iOS call screen, and each network's own feed for posts. Variables are filled with one sample
+  // person (hover a filled value to see its variable), line breaks are kept, and nothing is cut short: the screen scrolls.
+  const SAMPLE = { firstName: 'Sarah', lastName: 'Collins', name: 'Sarah Collins', company: 'Northwind Labs', title: 'Head of Growth', email: 'sarah@northwindlabs.com', phone: '+44 7700 900123',
+    ownerName: 'Adithya', stage: 'Registered', 'event.date_local': 'Thursday 18 December', 'event.time_local': '11:00 UK time', 'event.replay_closes': 'Sunday 21 December',
+    'meeting.date': 'Tuesday 16 December', 'meeting.time': '15:00 UK time', 'meeting.times': 'Tue 16 Dec at 15:00 or Wed 17 Dec at 10:30', 'meeting.times_short': 'Tue 3pm or Wed 10:30am', 'meeting.host': 'Scott',
+    'note.author': 'Scott', 'note.text': 'Wants a proposal by Friday.', 'note.time': '9:41', 'asset.name': 'AI Revenue Engine playbook', bonus_password: 'TANTRA',
+    'custom.ew_join_url': 'https://event.webinarjam.com/7222k8/go/live/0qqqr4bgixflfz', 'custom.ew_replay_url': 'https://event.webinarjam.com/7222k8/go/replay/0qqqr4bgixflfz',
+    'custom.ew_report_url': 'https://webinar.sellwithtantra.com/calculator/', 'event.calendar_url': 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Tantra+live+session',
+    'custom.proposal_link': 'https://proposals.usetantra.com/p/northwind-labs', 'meeting.link': 'https://meet.google.com/kdw-qxzp-hra', 'meeting.reschedule': 'https://crm.usetantra.com/book/tantra/reschedule',
+    bookingLink: 'https://crm.usetantra.com/book/tantra/ai-revops-strategy-consultation', dealLink: 'https://crm.usetantra.com/deals', 'asset.url': 'https://jointantra.com/resources/ai-revenue-engine', 'post.url': 'https://www.linkedin.com/feed/' };
+  const sampleOf = k => SAMPLE[k] != null ? SAMPLE[k] : /url|link/i.test(k) ? 'https://jointantra.com/' : /date/i.test(k) ? 'Thursday 18 December' : /time/i.test(k) ? '11:00 UK time' : k.replace(/^custom\./, '').replace(/[._]/g, ' ');
+  // Text as the person reads it. md: email clients render [text](link) and **bold**; chat apps show the raw characters, so they keep them.
+  function rich(s, o) {
+    o = o || {};
+    let t = String(s || '').replace(/\{\{\s*([\w.]+)(?:\|[^}]*)?\s*\}\}/g, (_, k) => `\u0001${k}\u0002${sampleOf(k)}\u0003`);
+    t = esc(t);
+    const lk = u => `<a class="n-a" href="${u.replace(/[\u0001-\u0003]|<[^>]*>/g, '')}" target="_blank" rel="noopener">`;
+    if (o.md) {
+      t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, a, u) => `${lk(u.replace(/\u0001[\w.]+\u0002|\u0003/g, ''))}${a}</a>`);
+      t = t.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    }
+    if (o.wa) t = t.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s.,!?)]|$)/g, '$1<b>$2</b>').replace(/(^|[\s(])_([^_\n]+)_(?=[\s.,!?)]|$)/g, '$1<i>$2</i>');
+    t = t.replace(/(^|[^"=>\w])((?:https?:\/\/|www\.)[^\s<\u0001-\u0003]+[^\s<.,!?)\u0001-\u0003])/g, (_, p, u) => `${p}${lk(/^www/.test(u) ? 'https://' + u : u)}${u}</a>`);
+    t = t.replace(/\u0001([\w.]+)\u0002/g, '<span class="n-v" title="Variable: $1">').replace(/\u0003/g, '</span>');
+    return t.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>').replace(/^/, '<p>') + '</p>';
+  }
+  const plain = s => String(s || '').replace(/\{\{\s*([\w.]+)(?:\|[^}]*)?\s*\}\}/g, (_, k) => sampleOf(k));
+  const I = {
+    back: '<path d="M15 4l-8 8 8 8"/>', arch: '<path d="M4 5h16v4H4zM5 9v10h14V9M10 13h4"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', mail: '<path d="M3.5 6h17v12h-17zM3.5 6l8.5 7 8.5-7"/>',
+    dotsv: '<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>', dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+    star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.9 6.8 19.6l1-5.8-4.3-4.1 5.9-.8z"/>', reply: '<path d="M10 7L4 12l6 5M4 12h10a6 6 0 0 1 6 6"/>', fwd: '<path d="M14 7l6 5-6 5M20 12H10a6 6 0 0 0-6 6"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', mic: '<path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5"/>', cam: '<path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+    stk: '<path d="M20 12a8 8 0 1 1-8-8h8z"/><path d="M9 10h.01M15 10h.01M9 14.5c1.6 1.4 4.4 1.4 6 0"/>', video: '<path d="M3.5 7h11v10h-11zM14.5 10.5l6-3.5v10l-6-3.5"/>',
+    call: '<path d="M7 3.5h3l1.6 4.3-2.1 1.4a10.5 10.5 0 0 0 5.3 5.3l1.4-2.1 4.3 1.6v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 5 5.7a2 2 0 0 1 2-2.2z"/>',
+    search: '<circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/>', globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 3 2.5 13 0 16M12 4c-2.5 3-2.5 13 0 16"/>',
+    like: '<path d="M7 11v9H4v-9zM7 11l4-7c1.5 0 2.5 1 2 3l-.8 3H19a1.5 1.5 0 0 1 1.5 1.8l-1.6 7A2 2 0 0 1 17 20H7"/>', cmt: '<path d="M4 5h16v11H9l-5 4z"/>',
+    rpst: '<path d="M7 17l-3-3 3-3M4 14h12a3 3 0 0 0 3-3V8M17 7l3 3-3 3M20 10H8a3 3 0 0 0-3 3v3"/>', send: '<path d="M21 3L3 10.5l7 2.5 2.5 7z M10 13l11-10"/>',
+    home: '<path d="M4 11l8-6.5 8 6.5V20h-5v-6H9v6H4z"/>', ppl: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M16 5a3 3 0 0 1 0 6M18 13.5c2 .6 3 2.6 3 5"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4"/>', job: '<path d="M4 8h16v11H4zM9 8V5h6v3"/>', play: '<path d="M4 5h16v14H4zM10 9l5 3-5 3z"/>',
+    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/>', bkm: '<path d="M6 4h12v16l-6-4.5L6 20z"/>',
+    share: '<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M5 13v7h14v-7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
+    notes: '<path d="M5 6h14M5 10h14M5 14h14M5 18h9"/>', cal: '<path d="M4 6h16v14H4zM4 10h16M8 3.5v4M16 3.5v4"/>', meet: '<path d="M3.5 7h11v10h-11zM14.5 10.5l6-3.5v10l-6-3.5"/>',
+    stats: '<path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/>', img: '<path d="M4 5h16v14H4z"/><circle cx="9" cy="10" r="1.8"/><path d="M4 17l5-4 4 3 3-2 4 3"/>', clip: '<path d="M16 7l-7 7a2 2 0 0 0 3 3l7.5-7.5a4 4 0 0 0-6-6L6 11a6 6 0 0 0 8.5 8.5L20 14"/>',
+    at: '<circle cx="12" cy="12" r="3.5"/><path d="M15.5 12v1.5a2.5 2.5 0 0 0 5 0V12a8.5 8.5 0 1 0-3.3 6.7"/>', mute: '<path d="M12 3.5a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v3.5M4 4l16 16"/>',
+    keys: '<circle cx="6" cy="6" r="1.4"/><circle cx="12" cy="6" r="1.4"/><circle cx="18" cy="6" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="6" cy="18" r="1.4"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/>',
+    spk: '<path d="M4 9.5h4l5-4v13l-5-4H4zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>', addc: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5M18 8v6M15 11h6"/>',
+    ctc: '<circle cx="12" cy="9" r="3.5"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>', hang: '<path d="M3 13.5c5-4.5 13-4.5 18 0l-2.2 2.6-3.6-1.4v-2.4a10 10 0 0 0-6.4 0v2.4l-3.6 1.4z"/>',
+    rt: '<path d="M7 17l-3-3 3-3M4 14h12a3 3 0 0 0 3-3V8M17 7l3 3-3 3M20 10H8a3 3 0 0 0-3 3v3"/>', views: '<path d="M5 20V12M10 20V6M15 20v-9M20 20V9"/>',
+  };
+  const ic = (k, c) => `<svg class="n-i${c ? ' ' + c : ''}" viewBox="0 0 24 24" aria-hidden="true">${I[k] || ''}</svg>`;
+  const sbar = dark => `<div class="n-sb${dark ? ' dk' : ''}"><b>9:41</b><span class="n-isl"></span><span class="n-sbi"><svg viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx=".7"/><rect x="5" y="5.5" width="3" height="6.5" rx=".7"/><rect x="10" y="3" width="3" height="9" rx=".7"/><rect x="15" y="0" width="3" height="12" rx=".7"/></svg><svg viewBox="0 0 16 12"><path d="M8 11.5l2.2-2.6a3.4 3.4 0 0 0-4.4 0zM3.7 6.4a6.6 6.6 0 0 1 8.6 0l1.5-1.8a9 9 0 0 0-11.6 0zM.6 2.9a11.2 11.2 0 0 1 14.8 0L16.8 1.2a13.6 13.6 0 0 0-17.6 0z"/></svg><svg viewBox="0 0 27 12"><rect x=".5" y=".5" width="23" height="11" rx="3.2" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="20" height="8" rx="2"/><path d="M25 4v4a2 2 0 0 0 0-4z" opacity=".45"/></svg></span></div>`;
+  const GC = ['#1a73e8', '#d93025', '#188038', '#e37400', '#9334e6', '#007b83', '#c5221f', '#3949ab'];
+  function av(name, photo, cls) {
+    const n = String(name || '?'), col = GC[[...n].reduce((s, ch) => s + ch.charCodeAt(0), 0) % GC.length];
+    return photo ? `<span class="n-av ${cls || ''}"><img src="${esc(photo)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>` : `<span class="n-av ${cls || ''}" style="background:${col}">${esc(initials(n).slice(0, /\bletter\b/.test(cls || '') ? 1 : 2))}</span>`;
+  }
+  const who = (n, net) => { const a = acct({ name: n || '' }, net); return { name: a.name || n || '', photo: a.photo, addr: a.addr }; };
+  function media(M, cls) {
+    if (!M || !M.length) return '';
+    const one = m => m.type === 'video' ? `<video src="${esc(m.url)}" controls muted playsinline preload="metadata"></video>` : m.type === 'image' ? `<img src="${esc(m.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<a class="n-doc" href="${esc(m.url)}" target="_blank" rel="noopener">${ic('notes')}<span>Document · PDF</span></a>`;
+    return `<div class="n-med ${cls || ''} n${Math.min(M.length, 4)}">${M.slice(0, 4).map(one).join('')}</div>`;
+  }
+  const tabs = (items, on) => `<nav class="n-tabs">${items.map((t, i) => `<span class="${i === on ? 'on' : ''}">${ic(t[0])}${t[1] ? `<em>${esc(t[1])}</em>` : ''}</span>`).join('')}</nav>`;
+  const handle = n => '@' + String(n || 'tantra').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+  const SCREENS = {
+    // Gmail for iOS: message view.
+    email(pv, s) {
+      const w = who(s || 'Adithya Murali', 'email');
+      return `<div class="n-app n-gm"><div class="n-bar">${ic('back')}<span class="n-sp"></span>${ic('arch')}${ic('trash')}${ic('mail')}${ic('dotsv')}</div>
+        <div class="n-scroll"><div class="n-gm-sub"><h5>${esc(plain(pv.subject || '(no subject)'))}<span class="n-chip">Inbox</span></h5>${ic('star', 'n-star')}</div>
+        <div class="n-gm-from">${av(w.name, w.photo)}<div><b>${esc(w.name)}</b> <small>9:41 AM</small><div class="n-to">to me ⌄</div></div>${ic('reply')}${ic('dotsv')}</div>
+        <div class="n-body">${rich(pv.text, { md: true })}</div>
+        <div class="n-gm-act"><span>${ic('reply')}Reply</span><span>${ic('rpst')}Reply all</span><span>${ic('fwd')}Forward</span></div></div></div>`;
+    },
+    // iOS Messages: a text from a business sender.
+    sms(pv, s) {
+      const n = s || 'Tantra';
+      return `<div class="n-app n-im"><div class="n-im-h"><span class="n-im-b">${ic('back')}</span>${av(n, null, 'n-im-av')}<b>${esc(n)} ›</b></div>
+        <div class="n-scroll"><div class="n-im-t"><b>Text Message · SMS</b><br>Today 9:41</div><div class="n-im-bub">${rich(pv.text)}</div></div>
+        <div class="n-im-in"><span class="n-im-plus">${ic('plus')}</span><span class="n-im-f">Text Message · SMS</span>${ic('mic')}</div></div>`;
+    },
+    // WhatsApp for iOS: a business chat with the template message.
+    whatsapp(pv, s) {
+      const n = s || 'Tantra', btn = (pv.buttons || []).filter(b => b && b.text);
+      return `<div class="n-app n-wa"><div class="n-wa-h">${ic('back')}${av(n, /tantra/i.test(n) ? '/team/tantra-mark.webp' : null)}<b>${esc(n)}</b><span class="n-sp"></span>${ic('video')}${ic('call')}</div>
+        <div class="n-scroll n-wa-bg"><span class="n-wa-day">Today</span><div class="n-wa-sys">This business uses a secure service from Meta to manage this chat. Tap to learn more.</div>
+        <div class="n-wa-bub">${pv.image ? `<img class="n-wa-img" src="${esc(pv.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}<div class="n-body">${rich(pv.text, { wa: true })}</div><i>9:41</i>
+        ${btn.length ? `<div class="n-wa-btns">${btn.map(b => `<span>${b.type === 'url' ? ic('share') : ic('reply')}${esc(b.text)}</span>`).join('')}</div>` : ''}</div></div>
+        <div class="n-wa-in">${ic('plus')}<span class="n-wa-f">${ic('stk')}</span>${ic('cam')}${ic('mic')}</div></div>`;
+    },
+    // Google Calendar for iOS: the event as it lands on the person's calendar.
+    calendar(pv, s) {
+      const w = who(s || 'Tantra team', 'email'), m = String(pv.when || '').match(/^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)/), d = m ? new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5])) : null, ok = !!d;
+      const day = ok ? d.toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }) : 'Thursday, 18 December', tm = ok ? `${m[4]}:${m[5]}` : '11:00';
+      return `<div class="n-app n-gc"><div class="n-bar">${ic('close')}<span class="n-sp"></span>${ic('edit')}${ic('mail')}${ic('dotsv')}</div>
+        <div class="n-scroll"><div class="n-gc-t"><i></i><div><h5>${esc(plain(pv.subject || 'Invitation'))}</h5><p>${esc(day)} · ${esc(tm)} to ${esc(tm.replace(/^(\d\d)/, h => String((+h + 1) % 24).padStart(2, '0')))}</p></div></div>
+        ${pv.link ? `<div class="n-gc-r">${ic('meet')}<a class="n-a" href="${esc(pv.link)}" target="_blank" rel="noopener">${esc(String(pv.link).replace(/^https?:\/\//, '').replace(/\?.*$/, ''))}</a></div>` : ''}
+        <div class="n-gc-r top">${ic('notes')}<div class="n-body">${rich(pv.text, { md: true })}</div></div>
+        <div class="n-gc-r">${ic('ppl')}<div><b>2 guests</b><small>${esc(w.name)} · Organiser</small><small>you</small></div></div>
+        <div class="n-gc-r">${ic('cal')}<div><b>you@company.com</b><small>Invitation from Google Calendar</small></div></div></div>
+        <div class="n-gc-rsvp"><b>Going?</b><span>Yes</span><span>No</span><span>Maybe</span></div></div>`;
+    },
+    // LinkedIn for iOS: a message thread.
+    linkedin(pv, s) {
+      const w = who(s || 'Adithya Murali', 'linkedin'), hl = /adithya/i.test(w.name) ? '<small>Founder at Tantra</small>' : '';
+      return `<div class="n-app n-li"><div class="n-li-h">${ic('back')}<div><b>${esc(w.name)}</b>${hl}</div><span class="n-sp"></span>${ic('dots')}${ic('video')}</div>
+        <div class="n-scroll"><div class="n-li-pro">${av(w.name, w.photo, 'lg')}<b>${esc(w.name)}</b>${hl}</div><div class="n-li-day">TODAY</div>
+        <div class="n-li-m">${av(w.name, w.photo)}<div><b>${esc(w.name)}</b> <small>· 9:41 AM</small><div class="n-body">${rich(pv.text)}</div></div></div></div>
+        <div class="n-li-in"><span>Write a message…</span><div>${ic('img')}${ic('clip')}<em>GIF</em>${ic('at')}<b>Send</b></div></div></div>`;
+    },
+    // iOS phone call: the AI voice agent on the line. iOS shows no script, so the brief sits where Live Captions would.
+    call(pv, s) {
+      const n = s || 'Tantra';
+      return `<div class="n-app n-call">${''}<div class="n-call-top"><small>00:12</small><h5>${esc(n)}</h5></div>
+        <div class="n-call-cap"><b>Call brief for the AI voice agent</b><div class="n-body">${rich(pv.text)}</div></div>
+        <div class="n-call-g">${[['spk', 'Audio'], ['video', 'FaceTime'], ['mute', 'Mute'], ['addc', 'Add'], ['hang', 'End', 'end'], ['keys', 'Keypad']].map(b => `<span class="${b[2] || ''}"><i>${ic(b[0])}</i><em>${b[1]}</em></span>`).join('')}</div></div>`;
+    },
+    post(pv) {
+      const net = String(pv.net || 'linkedin').toLowerCase(), w = who(pv.account || 'Adithya Murali', net), ph = pv.avatar || w.photo, nm = w.name || pv.account || '';
+      const when = pv.at ? new Date(pv.at) : null, ago = when && !isNaN(when) ? (d => d < 1 ? 'Now' : d < 7 ? d + 'd' : Math.floor(d / 7) + 'w')(Math.floor((Date.now() - when) / 864e5)) : '1d';
+      const imp = pv.impressions != null ? full(pv.impressions) : null, txt = rich(pv.text), M = pv.media || [];
+      if (net === 'x' || net === 'twitter' || net === 'bluesky') return `<div class="n-app n-x"><div class="n-x-h">${ic('back')}<b>Post</b><span></span></div>
+        <div class="n-scroll"><div class="n-x-a">${av(nm, ph)}<div><b>${esc(nm)}</b><small>${esc(handle(nm))}</small></div>${ic('dots')}</div><div class="n-body">${txt}</div>${media(M, 'rnd')}
+        <div class="n-x-t">${when && !isNaN(when) ? esc(when.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit' })) + ' · ' + esc(when.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' })) : '9:41 AM'}${imp ? ` · <b>${esc(imp)}</b> Views` : ''}</div>
+        <div class="n-x-ac">${ic('cmt')}${ic('rt')}${ic('heart')}${ic('bkm')}${ic('share')}</div></div>${tabs([['home'], ['search'], ['ppl'], ['bell'], ['mail']], 0)}</div>`;
+      if (net === 'instagram') return `<div class="n-app n-ig"><div class="n-ig-top">${ic('back')}<b>Posts</b><span></span></div><div class="n-scroll"><div class="n-ig-a">${av(nm, ph, 'ring')}<b>${esc(handle(nm).slice(1))}</b><span class="n-sp"></span>${ic('dots')}</div>
+        ${M.length ? media(M.slice(0, 1), 'sq') : `<div class="n-ig-txt">${esc(plain(pv.text).slice(0, 140))}</div>`}
+        <div class="n-ig-ac">${ic('heart')}${ic('cmt')}${ic('send')}<span class="n-sp"></span>${ic('bkm')}</div>${imp ? `<div class="n-ig-in">View insights · ${esc(imp)} views</div>` : ''}
+        <div class="n-body"><b>${esc(handle(nm).slice(1))}</b> ${txt.replace(/^<p>/, '')}</div><small class="n-ig-d">${esc(when && !isNaN(when) ? when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : 'Today')}</small></div>${tabs([['home'], ['search'], ['plus'], ['play'], ['ctc']], 0)}</div>`;
+      if (net === 'facebook') return `<div class="n-app n-fb"><div class="n-fb-top"><b>facebook</b><span class="n-sp"></span>${ic('plus')}${ic('search')}${ic('chat')}</div><div class="n-scroll"><div class="n-fb-p"><div class="n-fb-a">${av(nm, ph)}<div><b>${esc(nm)}</b><small>${esc(ago)} · ${ic('globe')}</small></div><span class="n-sp"></span>${ic('dots')}${ic('close')}</div>
+        <div class="n-body">${txt}</div>${media(M)}${imp ? `<div class="n-fb-in">See insights and ads · ${esc(imp)} views</div>` : ''}<div class="n-fb-ac"><span>${ic('like')}Like</span><span>${ic('cmt')}Comment</span><span>${ic('share')}Share</span></div></div></div>${tabs([['home'], ['play'], ['ppl'], ['bell'], ['ctc']], 0)}</div>`;
+      if (net === 'threads') return `<div class="n-app n-th"><div class="n-th-top">${ic('back')}<b>Thread</b><span></span></div><div class="n-scroll"><div class="n-th-p">${av(nm, ph)}<div><div class="n-th-n"><b>${esc(handle(nm).slice(1))}</b><small>${esc(ago)}</small>${ic('dots')}</div><div class="n-body">${txt}</div>${media(M, 'rnd')}
+        <div class="n-th-ac">${ic('heart')}${ic('cmt')}${ic('rt')}${ic('send')}</div>${imp ? `<small class="n-th-in">${esc(imp)} views</small>` : ''}</div></div></div>${tabs([['home'], ['search'], ['plus'], ['heart'], ['ctc']], 0)}</div>`;
+      // LinkedIn for iOS: the post in the feed, opened in full.
+      return `<div class="n-app n-lf"><div class="n-lf-top">${av(nm, ph, 'sm')}<span class="n-lf-s">${ic('search')}Search</span>${ic('chat')}</div><div class="n-scroll"><div class="n-lf-p">
+        <div class="n-lf-a">${av(nm, ph)}<div><b>${esc(nm)}</b> <small class="n-lf-you">· You</small>${/adithya/i.test(nm) ? '<small>Founder at Tantra</small>' : ''}<small>${esc(ago)} · ${ic('globe')}</small></div><span class="n-sp"></span>${ic('dots')}</div>
+        <div class="n-body">${txt}</div>${media(M)}${imp ? `<div class="n-lf-in">${ic('stats')}<b>${esc(imp)} impressions</b><span>View analytics</span></div>` : ''}
+        <div class="n-lf-ac"><span>${ic('like')}Like</span><span>${ic('cmt')}Comment</span><span>${ic('rpst')}Repost</span><span>${ic('send')}Send</span></div></div></div>
+        ${tabs([['home', 'Home'], ['play', 'Video'], ['ppl', 'My Network'], ['bell', 'Notifications'], ['job', 'Jobs']], 0)}</div>`;
+    },
+  };
   function phone(pv, sender) {
-    const sb = `<div class="ip-sb"><b>9:41</b><span class="ip-isl"></span><span class="ip-ic">▮▮▮ ◔</span></div>`;
-    const when = pv.when ? String(pv.when).replace('T', ' ').replace(/:00 Europe\/London$/, ' UK time') : 'Thursday 11:00 UK time';
-    let body = '';
-    if (pv.kind === 'email') body = `<div class="ip-mail"><div class="ip-nav"><span>‹ Inbox</span><span>⌃ ⌄</span></div><div class="ip-from"><span class="ip-av">${esc(initials(sender || 'Tantra'))}</span><div><b>${esc(sender || 'Adithya Murali')}</b><small>To: you · 9:41</small></div></div><h5>${tok(pv.subject || '(no subject)')}</h5><div class="ip-txt">${para(pv.text)}</div></div>`;
-    else if (pv.kind === 'sms') body = `<div class="ip-msg sms"><div class="ip-chat-h"><span class="ip-av">T</span><b>${esc(sender || 'Tantra')}</b><small>Text Message · Today 9:41</small></div><div class="ip-bub in">${tok(pv.text)}</div></div>`;
-    else if (pv.kind === 'whatsapp') body = `<div class="ip-msg wa"><div class="ip-chat-h wa"><span>‹</span><span class="ip-av">T</span><b>${esc(sender || 'Tantra')}</b><small>Business account</small></div><div class="ip-wabg"><div class="ip-bub in">${pv.image ? `<img class="ip-waimg" src="${esc(pv.image)}" alt="" loading="lazy">` : ''}${para(pv.text)}<i>9:41</i></div>${pv.template ? `<span class="ip-tname">Template ${esc(pv.template)}</span>` : ''}${pv.sms ? `<div class="ip-twin"><span>If WhatsApp does not deliver, SMS twin</span>${tok(pv.sms)}</div>` : ''}</div></div>`;
-    else if (pv.kind === 'calendar') body = `<div class="ip-cal"><div class="ip-nav"><span>‹ Inbox</span><span>Edit</span></div><h5>${tok(pv.subject || 'Invitation')}</h5><p class="ip-when">${esc(when)}</p><div class="ip-row"><span>Calendar</span><b>Work</b></div><div class="ip-row"><span>Invitation from</span><b>${esc(sender || 'Tantra team')}</b></div><div class="ip-notes"><span>Notes</span><div class="ip-txt">${para(pv.text)}</div></div><div class="ip-rsvp"><span>Accept</span><span>Maybe</span><span>Decline</span></div></div>`;
-    else if (pv.kind === 'linkedin') body = `<div class="ip-msg li"><div class="ip-chat-h li"><span>‹</span><span class="ip-av">${esc(initials(sender || 'AM'))}</span><b>${esc(sender || 'Adithya Murali')}</b><small>Founder, Tantra</small></div><div class="ip-bub li">${tok(pv.text)}</div></div>`;
-    else if (pv.kind === 'call') body = `<div class="ip-call"><small>Tantra AI</small><h5>${esc(sender || 'Tantra')}</h5><p>calling…</p><div class="ip-script"><span>What the AI says</span><div class="ip-txt">${para(pv.text)}</div></div><div class="ip-cbtn"><span class="no">✕</span><span class="ok">✆</span></div></div>`;
-    else if (pv.kind === 'post') { const ph = pv.avatar || acct({ name: pv.account || '' }, pv.net).photo;
-      body = `<div class="ip-post"><div class="ip-nav"><span>${logo(pv.net || 'linkedin', 'xs')}</span><span>Feed</span></div><div class="ip-from"><span class="ip-av${ph ? ' ph' : ''}">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(initials(pv.account))}</span><div><b>${esc(pv.account || '')}</b><small>${esc(dshort(pv.at))}</small></div></div><div class="ip-txt full">${para(pv.text)}</div>${postMedia(pv.media)}</div>`; }
-    return `<div class="ip"><div class="ip-scr">${sb}${body}<span class="ip-home"></span></div></div>`;
+    const f = SCREENS[pv.kind] || SCREENS.sms, dark = pv.kind === 'call';
+    return `<div class="ip n-${esc(pv.kind || 'sms')}"><div class="ip-scr${dark ? ' dk' : ''}">${sbar(dark)}${f(pv, sender)}<span class="n-home"></span></div></div>`;
   }
   function templatesHtml(x) {
     return tplGroups(x).map(g => `<h4>${esc(g.title)}</h4><p class="mu sm">${esc(g.sub)}</p>${g.steps.map(st => `<h5 class="tsb-h">${esc(st.title)} · ${esc(st.ch)}${st.when ? ' · ' + esc(st.when) : ''} · ${st.vars.length} variation${st.vars.length === 1 ? '' : 's'}</h5>

@@ -150,7 +150,7 @@ const rings = CHAKRAS.map((c, ri) => {
     const tiltG = new THREE.Group(); tiltG.add(mesh); const arm = new THREE.Group();
     mesh.renderOrder = (CHAKRAS.length - 1 - ri) * 10 + hi; tiltG.position.z = c.r; arm.add(tiltG);
     arm.rotation.y = -D2R(c.phase + i * 360 / c.petals) + Math.PI; flower.add(arm);
-    const pt = { ri, i, mesh, mat, tiltG, arm, baseTilt:c.tilt + hi * 4, baseY:c.y + hi * 0.06, fill:0, target:0, lift:0, liftTarget:0, glow:0, glowT:-1, pulse:0, fade:0, fadeT:0, active:0, activeT:0, open:0, openT:0, show: ri === 0 ? 1 : 0, showT: ri === 0 ? 1 : 0, comp:0, compT:0, sel:0, selT:0, complete:false, infoS:null, infoL:null, infoKeyS:'', infoKeyL:'', genS:0 };
+    const pt = { ri, i, mesh, mat, tiltG, arm, baseTilt:c.tilt + hi * 4, baseY:c.y + hi * 0.06, fill:0, target:0, lift:0, liftTarget:0, glow:0, glowT:-1, pulse:0, fade:0, fadeT:0, active:0, activeT:0, open:0, openT:0, show: ri === 0 ? 1 : 0, showT: ri === 0 ? 1 : 0, comp:0, compT:0, sel:0, selT:0, complete:false };
     pt.baseOrder = mesh.renderOrder; mesh.userData.pt = pt; petals.push(pt);
   }
   return { c, petals };
@@ -401,14 +401,15 @@ function renderCards() {
     ${p.kpis.slice(0, 3).map(k => `<div class="row"><span>${esc(k.label)}</span><b>${esc(fmt(k.value, k.unit))}</b></div>`).join('')}</button>`).join('');
   $('#halos').innerHTML = m.petals.map(() => '<i class="halo"></i>').join('');
   // no names on the lotus: every petal of the ring being built carries its number in funnel order (11 Dec review)
-  $('#labels').innerHTML = rings.flatMap((r, ri) => r.petals.map((pt, i) => `<b class="pnum ${pt.complete ? 'done' : ''} ${pt.cur ? 'cur' : ''}" data-r="${ri}" data-i="${i}" style="--c:${r.c[state.palette]}">${petalNum(pt)}</b>`)).join('');
+  $('#labels').innerHTML = rings.flatMap((r, ri) => r.petals.map((pt, i) => `<b class="pnum ${pt.complete ? 'done' : ''} ${pt.cur ? 'cur' : ''}" data-r="${ri}" data-i="${i}" style="--c:${r.c[state.palette]}">${petalNum(pt)}</b>`)).join(''); $('#labels').appendChild(pbox); pboxHtmlKey = ''; pboxKey = ''; // the numbers rebuild; the opened petal's cards stay
 }
 $('#cards').addEventListener('click', e => { const b = e.target.closest('.card'); if (b) go({ view:route.view, open:{ kind:'petal', i:+b.dataset.petal } }); });
 const tv = new THREE.Vector3();
-// ---------- every petal's numbers, printed on the petal as boxes styled like the Control Panel's node boxes ----------
-// Collapsed: the node's 3 main metrics. Opened: title, status and the same 3 boxes larger; every other metric unfolds out of
-// the petal as paper squares (the fortune teller, below). Central rule: no pop-ups, all of it lives on the lotus or the sidebar.
-const ICW = 1536, ICH = Math.round(1536 / ASPECT), iv = new THREE.Vector3();
+// ---------- every petal's numbers: flat cards inside the opened petal, styled like the Control Panel's node boxes ----------
+// Collapsed petals carry no boxes, only their number (12 Dec). The clicked petal expands from its own base and shows its
+// boxes inside itself: the 3 main metrics plus as many more as fit. No leaves fan out behind it, no pop-ups.
+const MIN_K = 0.85; // smallest card scale that still reads (label text about 9 px)
+const iv = new THREE.Vector3();
 const kbox = (k, block) => {
   const v = k.value, none = v == null;
   const box = { l:k.label, v: none ? 'Not measured' : fmt(v, k.unit, k.currency), none, block: block || k.block || null };
@@ -422,7 +423,7 @@ function infoOf(pt) {
     return { title:p.name, sub:`${p.blocks} of 4 blocks lit`, main:ks.slice(0, 3), rest:[...ks.slice(3), ...flapKs], dark:pt.target >= 0.45 }; }
   const t = ringTasks(pt.ri)[pt.i]; if (!t) return null; const locked = pt.ri > activeRing(), mt = t.metric;
   const status = locked ? `Locked until ${CHAKRAS[pt.ri - 1].name} is lit` : t.done ? 'Done' : 'To do';
-  const main = mt ? [kbox({ label:mt.label, value:mt.value, unit:mt.unit, target:mt.target }), { l:'Target', v:fmt(mt.target, mt.unit) }, { l:'Progress', v: t.done ? 'Done' : `${Math.round((t.progress || 0) * 100)}%` }]
+  const main = mt ? [kbox({ label:mt.label, value:mt.value, unit:mt.unit, target:mt.target }), ...(mt.value != null && mt.target > 0 ? [] : [{ l:'Target', v:fmt(mt.target, mt.unit) }]), { l:'Progress', v: t.done ? 'Done' : `${Math.round((t.progress || 0) * 100)}%` }]
     : [{ l:'Status', v: t.done ? 'Done' : 'To do' }, { l:'Progress', v:`${Math.round((t.progress || 0) * 100)}%` }];
   const eng = state.model.petals.find(p => p.key === t.engine);
   const rest = [{ l:'Status', v: locked ? 'Locked' : t.done ? 'Done' : 'To do' }, { l:'Engine', v: eng ? eng.name : (t.engine || 'Funnel') }, { l:'Chakra', v:`${CHAKRAS[pt.ri].name} · ${CHAKRAS[pt.ri].bija}` }];
@@ -433,101 +434,57 @@ function uvScreen(pt, u, v) { // a point on the petal surface by its texture pos
   iv.set((u - 0.5) * w, 0.2 * len * v ** 3 + 0.02, v * len); pt.mesh.localToWorld(iv); iv.project(camera);
   return [(iv.x + 1) / 2 * innerWidth, (1 - iv.y) / 2 * innerHeight];
 }
-const FONT = '"Inter", "SF Pro Text", system-ui, sans-serif';
-const BOXC = { bg:'rgba(239,237,248,.94)', line:'rgba(20,16,60,.16)', ink:'#16142a', mut:'#5d5a74', dim:'#8a87a0', ok:'#139a5f', mid:'#e0a43a', lo:'#d6334a' }; // the Control Panel's light tokens
-function rr(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
-function fitText(x, t, w) { t = String(t); if (x.measureText(t).width <= w) return t; const ab = t.match(/\(([^)]{1,8})\)\s*$/); if (ab && x.measureText(ab[1]).width <= w) return ab[1]; while (t.length > 2 && x.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
-function drawBox(x, b, X, Y, W, H, k) { // one node box: value over label, and a target bar when the metric has a target
-  x.save(); x.shadowColor = 'rgba(30,20,90,.10)'; x.shadowBlur = 6 * k; x.shadowOffsetY = 1.5 * k;
-  rr(x, X, Y, W, H, 10); x.fillStyle = BOXC.bg; x.fill(); x.restore();
-  rr(x, X + .5, Y + .5, W - 1, H - 1, 9.5); x.strokeStyle = BOXC.line; x.lineWidth = 1; x.stroke();
-  x.textAlign = 'left'; x.textBaseline = 'alphabetic';
-  x.fillStyle = b.none ? BOXC.dim : BOXC.ink; x.font = `${b.none ? 600 : 750} ${b.none ? 13 : 17}px ${FONT}`; x.fillText(fitText(x, b.v, W - 16), X + 8, Y + 23);
-  x.fillStyle = BOXC.mut; x.font = `500 11px ${FONT}`; x.fillText(fitText(x, b.l, W - 16), X + 8, Y + 39);
-  if (b.q != null) { const c = b.q >= 1 ? BOXC.ok : b.q >= 0.7 ? BOXC.mid : BOXC.lo;
-    x.fillStyle = c; x.font = `600 10.5px ${FONT}`; x.fillText(fitText(x, b.of, W - 16), X + 8, Y + 54);
-    rr(x, X + 8, Y + H - 11, W - 16, 4, 2); x.fillStyle = 'rgba(20,16,60,.09)'; x.fill();
-    rr(x, X + 8, Y + H - 11, Math.max(4, (W - 16) * Math.min(1, b.q)), 4, 2); x.fillStyle = c; x.fill(); }
+// the boxes are flat, upright cards laid inside the opened petal's outline (12 Dec): never printed onto the curved petal skin
+const boxHtml = b => `<div class="kb${b.none ? ' none' : ''}"><b>${esc(b.v)}</b><span>${esc(b.l)}</span>${b.q != null ? `<em class="${b.q >= 1 ? 'ok' : b.q >= 0.7 ? 'mid' : 'lo'}">${esc(b.of)}</em><i><s style="width:${(Math.min(1, b.q) * 100).toFixed(0)}%"></s></i>` : ''}</div>`;
+const pbox = Object.assign(document.createElement('div'), { id:'pbox' }); $('#labels').appendChild(pbox);
+let pboxKey = '', pboxHtmlKey = '', pboxL = null;
+function petalRoom(pt) { // the opened petal's centre and the room inside it on screen, along and across the petal
+  const CV = pt.ri === 0 ? 0.5 : 0.6, C = uvScreen(pt, 0.5, CV), U = uvScreen(pt, 0.6, CV), V = uvScreen(pt, 0.5, CV + 0.1);
+  const wPx = Math.hypot(U[0] - C[0], U[1] - C[1]) * 10 * 0.74, lPx = Math.hypot(V[0] - C[0], V[1] - C[1]) * 10 * 0.58;
+  const ang = Math.atan2(V[0] - C[0], -(V[1] - C[1])), s = Math.abs(Math.sin(ang)), c = Math.abs(Math.cos(ang)); // the petal's turn on screen from upright
+  // the biggest upright rectangle inside the petal's (turned) room, so square cards never cross its edge
+  const room = s > 0.26 && c > 0.26 ? Math.min(wPx, lPx) * 0.72 : 0;
+  C.base = uvScreen(pt, 0.5, 0.15); return { C, maxW: room || (c >= s ? wPx : lPx), maxH: room || (c >= s ? lPx : wPx) };
 }
-// big: the opened petal (title, status, 3 boxes, 1536 wide canvas). Small: a collapsed petal (3 boxes only, smaller canvas).
-function drawInfo(pt, big) {
-  const inf = pt.inf || infoOf(pt); if (!inf) return;
-  const key = JSON.stringify([inf.title, inf.sub, inf.main, inf.dark]) + innerWidth + 'x' + innerHeight + ':' + rotKey + (big ? ':' + Math.round(view.t * 20) : '');
-  const kk = big ? 'infoKeyL' : 'infoKeyS'; if (pt[kk] === key) return; pt[kk] = key;
-  const cw = big ? ICW : pt.ri === 0 ? 1024 : 512, ch = Math.round(cw / ASPECT);
-  const CV = big ? (pt.leaf ? 0.64 : pt.ri === 0 ? 0.46 : 0.6) : (pt.ri === 0 ? 0.42 : 0.79), C = uvScreen(pt, 0.5, CV), U = uvScreen(pt, 0.6, CV), V = uvScreen(pt, 0.5, CV + 0.1);
-  // canvas to screen: +x along the petal's width, up the canvas toward the tip; invert it so the boxes are drawn in screen pixels, upright
-  const m00 = (U[0] - C[0]) / (0.1 * cw), m10 = (U[1] - C[1]) / (0.1 * cw), m01 = (V[0] - C[0]) / (-0.1 * ch), m11 = (V[1] - C[1]) / (-0.1 * ch);
-  const det = m00 * m11 - m01 * m10; if (!isFinite(det) || Math.abs(det) < 1e-9) return;
-  const a = m11 / det, b = -m10 / det, c = -m01 / det, d = m00 / det;
-  const WF = big ? (pt.leaf ? 0.62 : 0.74) : pt.ri === 0 ? 0.72 : 0.5, LF = big ? (pt.leaf ? 0.5 : 0.6) : pt.ri === 0 ? 0.6 : 0.34; // collapsed outer petals print near the tip, the part the inner rings leave visible
-  const wPx = Math.hypot(U[0] - C[0], U[1] - C[1]) * 10 * WF, lPx = Math.hypot(V[0] - C[0], V[1] - C[1]) * 10 * LF;
-  const vertical = Math.abs(V[1] - C[1]) >= Math.abs(V[0] - C[0]);
-  const maxW = vertical ? wPx : lPx, maxH = vertical ? lPx : wPx;
-  const tex = big ? 'infoL' : 'infoS';
-  const cv = pt[tex] ? pt[tex].image : Object.assign(document.createElement('canvas'), { width:cw, height:ch });
-  const x = cv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cw, ch);
-  const boxes = inf.main, n = boxes.length, BW = 118, BH = boxes.some(o => o.q != null) ? 66 : 50, G = 8;
-  const head = 0; // no text on the petals (11 Dec review): the number badge and the menu carry the name
-  // pick the grid (a row of 3, or a column of 3) that prints the boxes biggest while staying inside the petal
-  const lay = cols => { const rows = Math.ceil(n / cols), w0 = cols * BW + (cols - 1) * G, h0 = head + rows * BH + (rows - 1) * G; return { cols, w0, h0, k:Math.min(big ? 2.4 : 1.6, maxW / w0, maxH / h0) }; };
-  const best = [lay(n), lay(1), lay(2), lay(3)].filter(o => o.cols <= n).sort((p, q) => q.k - p.k)[0], k = Math.max(0.25, best.k);
-  x.setTransform(a * k, b * k, c * k, d * k, cw / 2, ch * (1 - CV));
-  let y = -best.h0 / 2;
-  boxes.forEach((o, i) => { const col = i % best.cols, row = Math.floor(i / best.cols); drawBox(x, o, -best.w0 / 2 + col * (BW + G), y + row * (BH + G), BW, BH, k); });
-  if (!pt[tex]) { pt[tex] = new THREE.CanvasTexture(cv); pt[tex].colorSpace = THREE.SRGBColorSpace; pt[tex].anisotropy = renderer.capabilities.getMaxAnisotropy(); }
-  pt[tex].needsUpdate = true;
+const inPetal = (pt, x, y) => { // is this page pixel on the petal's own opaque skin?
+  mouse.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
+  const h = ray.intersectObject(pt.mesh, false).find(o => o.uv); return !!h && alphaAt(h.uv) >= 0.5; };
+function placeBoxes() {
+  const pt = openedPetal(), on = pt && pt.openT === 1 && pt.open > 0.96 && pt.comp < 0.1 && pt.mesh.visible && route.open && route.open.kind !== 'kpi' && !moment;
+  const hide = () => { if (pbox.classList.contains('on')) pbox.classList.remove('on'); };
+  if (!on) return hide();
+  const inf = infoOf(pt); if (!inf) return hide();
+  const seen = new Set(inf.main.map(b => b.l)), all = [...inf.main, ...(inf.rest || []).filter(b => !seen.has(b.l) && seen.add(b.l))];
+  if (!all.length) return hide();
+  const { C } = petalRoom(pt);
+  const key = pt.ri + ':' + pt.i + ':' + JSON.stringify(all) + innerWidth + 'x' + innerHeight + ':' + rotKey + ':' + Math.round(menuT * 4) + ':' + Math.round(view.t * 4);
+  if (key !== pboxKey) { pboxKey = key; pboxL = layoutBoxes(pt, all, C);
+    if (pboxL) { const html = `<div class="kg" style="grid-template-columns:repeat(${pboxL.cols},118px)">${pboxL.boxes.map(boxHtml).join('')}</div>`;
+      if (html !== pboxHtmlKey) { pboxHtmlKey = html; pbox.innerHTML = html; }
+      pbox.firstChild.style.zoom = pboxL.k.toFixed(3); pboxL.dx = pboxL.cx - C[0]; pboxL.dy = pboxL.cy - C[1]; } }
+  if (!pboxL) return hide();
+  pbox.style.transform = `translate(${(C[0] + pboxL.dx).toFixed(1)}px,${(C[1] + pboxL.dy).toFixed(1)}px) translate(-50%,-50%)`;
+  if (!pbox.classList.contains('on')) pbox.classList.add('on');
 }
-let decalGen = 1, rotKey = 0; // rotKey: the lotus's resting turn; boxes redraw upright once a turn settles, never during it // bumped when the model or the screen changes: collapsed petals redraw their boxes a few per frame
-function drawCollapsed() {
-  let budget = 4;
-  for (const r of rings) for (const pt of r.petals) { if (budget <= 0) return; if (pt.genS === decalGen || pt.open > 0.01) continue; pt.genS = decalGen; const was = pt.infoKeyS; drawInfo(pt, false); if (pt.infoKeyS !== was) budget--; }
+// the petal's 3 main cards plus as many more as stay legible (up to 6), in the grid that prints them biggest with every corner
+// and edge on the petal's skin; the rest live in the sidebar and the menu. Small petals take fewer cards, never unreadable ones.
+function layoutBoxes(pt, all, C) {
+  const { maxW, maxH } = petalRoom(pt), G = 8, BW = 118, out = [];
+  for (let n = Math.min(6, all.length); n >= 1; n--) {
+    const boxes = all.slice(0, n), BH = boxes.some(o => o.q != null) ? 66 : 50;
+    for (let cols = 1; cols <= Math.min(3, n); cols++) { const rows = Math.ceil(n / cols), w0 = cols * BW + (cols - 1) * G, h0 = rows * BH + (rows - 1) * G;
+      out.push({ n, cols, boxes, w0, h0, k:Math.min(1.6, maxW / w0, maxH / h0) }); } }
+  const fits = L => { // shrink until the card block sits on the skin; slide it a little along the petal if that helps
+    for (let k = L.k; k >= MIN_FLOOR(L.n); k *= 0.92) { const hw = L.w0 * k / 2 + 4, hh = L.h0 * k / 2 + 4;
+      for (const [ox, oy] of [[0, 0], ...[-1, 1, -2, 2].map(t => [t * 0.06 * (C[0] - (C.base || C)[0]), t * 0.06 * (C[1] - (C.base || C)[1])])]) { const cx = C[0] + ox, cy = C[1] + oy;
+        if ([[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]].every(([a, b]) => inPetal(pt, cx + a * hw, cy + b * hh))) return { ...L, k, cx, cy }; } }
+    return null; };
+  for (const n of [6, 5, 4]) { const c = out.filter(L => L.n === n).sort((a, b) => b.k - a.k); for (const L of c) { const f = L.k >= MIN_K && fits(L); if (f) return f; } }
+  for (const n of [3, 2, 1]) { const c = out.filter(L => L.n === n).sort((a, b) => b.k - a.k); for (const L of c) { const f = fits(L); if (f) return f; } } // small screens: fewer cards, never unreadable ones
+  return null;
 }
-
-// ---------- the fortune teller, in petals: the opened petal grows and petal-shaped leaves fan out behind it ----------
-// One leaf per block of the node (plus one for the node's other numbers). Each leaf is the same petal, hinged at the petal's
-// base and turned out in the petal's own plane, one after another, like a paper fortune teller opening; each carries that
-// block's metrics as boxes. Click a leaf to jump to its block in the sidebar.
-const LEAVES = [], LEAF_N = 6;
-function leafGroups(pt) {
-  if (pt.ri === 0) { const p = mulPetal(pt.i); if (!p) return [];
-    const ks = (p.kpis || []).map(k => kbox(k)), gs = [];
-    if (ks.length > 3) gs.push({ title:'More numbers', sub:p.name, main:ks.slice(3, 9), block:null, done:true });
-    for (const f of p.flaps || []) gs.push({ title:f.title, sub: f.done ? 'Lit' : (f.status || 'To do'), main:(f.kpis || []).slice(0, 6).map(k => kbox(k, f.key)), block:f.key, done:!!f.done });
-    return gs.filter(g => g.main.length).slice(0, LEAF_N); }
-  const inf = infoOf(pt); return inf && inf.rest.length ? [{ title:'Details', sub:inf.title, main:inf.rest, block:null, done:false }] : [];
-}
-function leafFor(k) {
-  if (LEAVES[k]) return LEAVES[k];
-  const mat = petalMaterial(0xffffff), g = new THREE.Group(), mesh = new THREE.Mesh(rings[0].petals[0].mesh.geometry, mat);
-  mesh.castShadow = true; mesh.customDepthMaterial = depthMat; mat.depthTest = false; g.add(mesh); g.visible = false;
-  const lf = { k, g, mesh, mat, t:0, ri:0, i:-1, infoL:null, infoKeyL:'', inf:null, owner:null, leaf:true }; mesh.userData.pt = lf;
-  return (LEAVES[k] = lf);
-}
-let leafOwner = null;
-function syncLeaves(dt) {
-  const op = openedPetal(), want = op && view.side && route.open.kind !== 'kpi' && op.openT === 1 ? op : null;
-  if (want !== leafOwner) { // fold the old fan away at once, then grow a new one on the opened petal
-    LEAVES.forEach(l => { l.g.visible = false; l.t = 0; if (l.g.parent) l.g.parent.remove(l.g); l.inf = null; l.infoKeyL = ''; });
-    leafOwner = want;
-    if (want) leafGroups(want).forEach((gr, k) => { const l = leafFor(k); l.inf = gr; l.ri = want.ri; l.owner = want; l.mesh.geometry = want.mesh.geometry; l.infoKeyL = '';
-      const c = rings[want.ri].c, u = l.mat.userData.u; u.uTint.value.set(c[state.palette]); u.uFill.value = gr.done ? 0.9 : 0.18; u.uFade.value = 0; u.uOcc.value = 0; u.uGlow.value = 0.05;
-      want.tiltG.add(l.g); l.g.visible = true; l.g.rotation.set(0, 0, 0); });
-  }
-  if (!leafOwner) return;
-  const o = leafOwner.open, n = LEAVES.filter(l => l.inf).length, step = leafOwner.ri === 0 ? 0.5 : 0.34;
-  LEAVES.forEach(l => { if (!l.inf) return;
-    // fan order: right, left, then further out on each side; the main petal stays on top of all of them
-    const side = l.k % 2 ? -1 : 1, ring = Math.floor(l.k / 2) + 1, target = side * ring * step * (n === 1 ? 1 : 1);
-    const go = o > 0.85 ? 1 : 0; l.t = approach(l.t, go, 5.5 - l.k * 0.45, dt);
-    const e = l.t * l.t * (3 - 2 * l.t), ek = Math.max(0, Math.min(1, (e - l.k * 0.06) / (1 - l.k * 0.06)));
-    l.g.rotation.y = target * ek; l.g.position.y = -0.012 * (l.k + 1);
-    const ms = leafOwner.mesh.scale, lsc = 0.98 - 0.02 * ring; l.mesh.scale.set(ms.x * lsc, ms.y * lsc, ms.z * lsc);
-    l.mesh.renderOrder = leafOwner.baseOrder - (leafOwner.baseOrder % 10) - 2 - l.k; l.mat.depthTest = false; l.mat.depthWrite = false; // leaves fan out behind: under the petal's own ring and the rings in front, over the rings behind
-    if (ek > 0.95) drawInfo(l, true);
-    const u = l.mat.userData.u; u.uInfo.value = l.infoL || blankTex; u.uInfoA.value = approach(u.uInfoA.value, ek > 0.95 && l.infoL ? 1 : 0, 7, dt);
-  });
-}
+const MIN_FLOOR = n => n > 3 ? MIN_K : 0.78; // up to 3 cards may read a little smaller (label about 8.5 px, value 13 px); below this they are left out
+let decalGen = 1, rotKey = 0; // rotKey: the lotus's resting turn; the opened petal's cards lay out again once a turn settles
 
 function screenOf(pt, along) { // a point along a petal's centre line, in page pixels
   const len = rings[pt.ri].c.len; tv.set(0, 0.2 * len * along ** 3 + 0.03, len * along); pt.mesh.localToWorld(tv); tv.project(camera);
@@ -538,7 +495,7 @@ function placeOverlay() {
   tv.set(0, 0.62, 0).project(camera); const cx = (tv.x + 1) / 2 * innerWidth, cy = (1 - tv.y) / 2 * innerHeight;
   yEl.style.left = cx + 'px'; yEl.style.top = cy + 'px'; yEl.style.transform = `translate(-50%,-50%) scale(${(cam.px / cam.pxHome).toFixed(3)})`;
   document.documentElement.style.setProperty('--ax', `${(cx / innerWidth * 100).toFixed(1)}%`); document.documentElement.style.setProperty('--ay', `${(cy / innerHeight * 100).toFixed(1)}%`);
-  placeNums(); placeMega();
+  placeNums(); placeMega(); placeBoxes();
   if (view.t > 0.02) return; // the corner cards and lines only show on the open stage
   const cards = [...document.querySelectorAll('#cards .card')], labels = [];
   const W = innerWidth, pad = 18, top = topH + 8, bot = 76; let lines = '';
@@ -569,7 +526,7 @@ function placeMega() { // the two menu panels sit on the disc, either side of th
   cw.x += backing.scale.x * flower.scale.x; cw.project(camera); const Rs = Math.hypot((cw.x + 1) / 2 * innerWidth - C[0], (1 - cw.y) / 2 * innerHeight - C[1]);
   const Bs = screenOf(pt, 0.05), Ts = screenOf(pt, 1), L = uvScreen(pt, 0.1, 0.55), Rr = uvScreen(pt, 0.9, 0.55), pw = Math.hypot(Rr[0] - L[0], Rr[1] - L[1]) / 2 + 14;
   const vertical = Math.abs(Ts[1] - Bs[1]) >= Math.abs(Ts[0] - Bs[0]); let a, b;
-  if (innerWidth < 700) { const w = (innerWidth - 36) / 2, t = Math.max(Bs[1], Ts[1]) + 14, h = Math.max(160, innerHeight - t - 18); a = { l:12, t, w, h }; b = { l:24 + w, t, w, h }; } // phones: under the petal, side by side
+  if (innerWidth < 700) { let lo = Math.max(Bs[1], Ts[1]); for (const v of [0, 0.1, 0.25, 0.5, 0.75, 1]) for (const u of [0.05, 0.3, 0.5, 0.7, 0.95]) lo = Math.max(lo, uvScreen(pt, u, v)[1]); const w = (innerWidth - 36) / 2, t = lo + 18, h = Math.max(160, innerHeight - t - 18); a = { l:12, t, w, h }; b = { l:24 + w, t, w, h }; } // phones: under the petal, side by side
   else if (vertical) { const w = Math.max(176, Rs * 0.86 - pw), hh = Math.min(Rs * 0.7, (innerHeight - topH - 40) / 2); a = { l:C[0] - pw - w, t:C[1] - hh, w, h:hh * 2 }; b = { l:C[0] + pw, t:C[1] - hh, w, h:hh * 2 }; }
   else { const h = Math.max(150, Math.min(Rs * 0.86 - pw, (innerHeight - topH - 40) / 2 - pw)), ww = Math.min(Rs * 0.8, innerWidth / 2 - 24); a = { l:C[0] - ww, t:C[1] - pw - h, w:ww * 2, h }; b = { l:C[0] - ww, t:C[1] + pw, w:ww * 2, h }; }
   for (const [el, r] of [[A, a], [B, b]]) el.style.cssText = `left:${r.l.toFixed(0)}px;top:${r.t.toFixed(0)}px;width:${r.w.toFixed(0)}px;height:${r.h.toFixed(0)}px`;
@@ -596,7 +553,7 @@ function go(next, opt = {}) {
   view.target = paged ? 1 : 0; document.body.classList.toggle('paged', paged);
   view.side = !!o && !o.menu && o.kind !== 'kpi'; document.body.classList.toggle('side', view.side);
   rings.forEach(r => r.petals.forEach(pt => { pt.blinkT = 0; pt.openT = 0; }));
-  const op = openedPetal(); if (op) { op.blinkT = 1; op.openT = 1; op.infoKeyL = ''; }
+  const op = openedPetal(); if (op) { op.blinkT = 1; op.openT = 1; }
   if (route.open && !sameOpen(was, route.open)) playLayer(CHAKRAS[route.open.kind === 'petal' ? 0 : route.open.ri]);
   pushNext = !opt.fromHash && (!sameOpen(was, route.open) || wasView !== route.view); // set before the page renders: its section tracker writes the hash first
   renderPage(false, opt.block ?? (route.open && route.open.block), opt.keepScroll || (sameOpen(was, route.open) && wasView === route.view));
@@ -1030,11 +987,11 @@ const alphaAt = uv => aData[(Math.min(AH - 1, Math.floor((1 - uv.y) * AH)) * AW 
 const allMeshes = rings.flatMap(r => r.petals.map(p => p.mesh));
 function pickAt(x, y) {
   mouse.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1); ray.setFromCamera(mouse, camera);
-  const op = openedPetal(), live = LEAVES.filter(l => l.inf && l.t > 0.6).map(l => l.mesh);
-  for (const set of [op && op.mesh.visible ? [op.mesh] : [], live, allMeshes.filter(m => m.visible)]) for (const h of ray.intersectObjects(set, false)) { if (!h.uv || alphaAt(h.uv) < 0.5) continue; return h.object.userData.pt; }
+  const op = openedPetal();
+  for (const set of [op && op.mesh.visible ? [op.mesh] : [], allMeshes.filter(m => m.visible)]) for (const h of ray.intersectObjects(set, false)) { if (!h.uv || alphaAt(h.uv) < 0.5) continue; return h.object.userData.pt; }
   return null;
 }
-function hoverAt(e, el) { let p = pickAt(e.clientX, e.clientY); if (p && p.leaf) { el.style.cursor = p.inf.block ? 'pointer' : 'default'; el.title = p.inf.title; if (hover) hover.liftTarget = 0; hover = null; return; } if (hover && hover !== p) hover.liftTarget = 0; hover = p; if (p) p.liftTarget = 1; el.style.cursor = p ? 'pointer' : 'default';
+function hoverAt(e, el) { const p = pickAt(e.clientX, e.clientY); if (hover && hover !== p) hover.liftTarget = 0; hover = p; if (p) p.liftTarget = 1; el.style.cursor = p ? 'pointer' : 'default';
   el.title = p ? (p.ri === 0 ? (mulPetal(p.i) || {}).name || '' : `${CHAKRAS[p.ri].name}: ${(ringTasks(p.ri)[p.i] || {}).title || ''}`) : ''; }
 const unhover = () => { if (hover) hover.liftTarget = 0; hover = null; };
 for (const el of [canvas, $('#dock')]) {
@@ -1042,8 +999,7 @@ for (const el of [canvas, $('#dock')]) {
   el.addEventListener('click', e => { const p = pickAt(e.clientX, e.clientY); if (!p || !state.model) { if ((el.id === 'dock' && !p) || menuPt()) done(); return; } clickPetal(p); });
 }
 function clickPetal(p) {
-  if (p.leaf) { if (p.inf && p.inf.block) jumpBlock(p.inf.block, true); return; }
-  // a finished petal opens its KPI menu on the lotus (the fortune teller); an unfinished one opens its setup in the sidebar
+  // a finished petal opens its KPI menu on the lotus; an unfinished one opens its setup in the sidebar
   if (p.complete && !(view.side && openedPetal() === p)) { if (menuPt() === p) return go({ view:'lotus', open:null }); return go({ view:'lotus', open:menuOf(p) }); }
   if (p.ri === 0) go({ view:route.view, open:{ kind:'petal', i:p.i } }); else go({ view:route.view, open:{ kind:'ring', ri:p.ri, task:p.i } }); }
 
@@ -1126,21 +1082,16 @@ function frame(now) {
     u.uFill.value = pt.fill; u.uFade.value = Math.max(0, pt.fade - pt.blink * pt.fade - pt.sel * pt.fade); u.uSel.value = pt.sel * (1 - pt.fill) * (0.85 + 0.15 * Math.sin(clock * 2.4));
     // the opened petal expands in place: it flattens toward the viewer, rises over its neighbours and grows (outer petals also widen to hold their numbers)
     const o = pt.open, eo = o * o * (3 - 2 * o);
-    pt.tiltG.rotation.x = -D2R((pt.baseTilt - pt.lift * 5 - pt.active * 2 - pt.blink * 2) * (1 - 0.12 * eo) + 26 * pt.comp); // turns a little toward the viewer around its own base; a lit ring closes up
+    pt.tiltG.rotation.x = -D2R((pt.baseTilt - (pt.lift * 5 + pt.active * 2 + pt.blink * 2) * (1 - eo)) * (1 - 0.12 * eo) + 26 * pt.comp); // turns a little toward the viewer around its own base; a lit ring closes up
     pt.arm.position.y = pt.baseY + pt.lift * 0.05 + pt.active * 0.02 + pt.blink * 0.02; // the base never moves: the petal grows out of its own foundation point
-    const sc = 1 + pt.active * 0.03 + pt.lift * 0.02 + eo * (ri === 0 ? 0.19 : 0.19); // at most 1.75x the petal's area (checked on screen)
+    const sc = 1 + (pt.active * 0.03 + pt.lift * 0.02) * (1 - eo) + eo * (ri === 0 ? 0.2 : 0.18); // at most 1.75x the petal's area (checked on screen)
     const sh = pt.show < 1 ? 1 - Math.pow(1 - pt.show, 3) : 1, cm = (1 - 0.3 * pt.comp) * sh; // grows in from its base when its ring is revealed; compresses once lit
     pt.mesh.scale.set(sc * (1 + eo * (ri === 0 ? 0 : 0.08)) * cm, sc * cm, sc * cm);
     // the opened petal paints over its own ring and every ring behind it, and stays under the inner rings in front of it
     pt.mesh.renderOrder = mp === pt && o > 0.01 ? 120 : o > 0.01 ? pt.baseOrder - (pt.baseOrder % 10) + 9 : pt.baseOrder; pt.mat.depthTest = !(o > 0.35); pt.mat.depthWrite = !(o > 0.35); pt.mesh.receiveShadow = !(o > 0.35); // on the menu the petal comes to the very front, over its disc
-    if (o > 0.96 && pt.openT === 1) drawInfo(pt, true);
-    // the collapsed boxes fade out while the petal opens, then the opened petal's larger boxes fade in (and back on close)
-    const useL = pt.openT === 1 && o > 0.5;
-    u.uInfo.value = useL ? (pt.infoL || blankTex) : (pt.infoS || blankTex);
-    const tgt = (pt.openT === 1 ? (o > 0.96 && pt.infoL ? 1 : 0) : (o < 0.05 && pt.infoS ? 1 - 0.45 * pt.fade : 0)) * (1 - pt.comp); // a lit, compressed ring drops its boxes
-    u.uInfoA.value = approach(u.uInfoA.value, tgt, 7, dt);
+        u.uInfo.value = blankTex; u.uInfoA.value = 0; // nothing is printed on the petal skin: the opened petal's cards sit over it (placeBoxes)
   }));
-  drawCollapsed(); syncLeaves(dt); renderer.render(scene, camera); placeOverlay();
+  renderer.render(scene, camera); placeOverlay();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -1163,4 +1114,4 @@ function routeFromHash(H, fromHash) {
 routeFromHash(H, true);
 if (H.get('demo') === 'ring') setTimeout(() => { const a = activeRing(); if (a < rings.length - 1) startMoment(a, a + 1, true); }, 1200); // review link: plays the ring moment without changing the funnel
 addEventListener('popstate', () => { if (state.model) routeFromHash(new URLSearchParams(location.hash.slice(1)), true); });
-window.__lotus = { rings, state, CHAKRAS, pickAt, screenOf, go, done, route, view, clickPetal, activeRing, litBlocks, act, autoNext, progressOf, nextOpen, uvScreen, applyModel, startMoment, megaGroups, menuPt, openKpi, ext, get moment() { return moment; }, arm() { momentArmed++; setTimeout(() => momentArmed--, 0); } };
+window.__lotus = { rings, state, CHAKRAS, pickAt, screenOf, go, done, route, view, clickPetal, activeRing, litBlocks, act, autoNext, progressOf, nextOpen, uvScreen, applyModel, startMoment, megaGroups, menuPt, openKpi, ext, layoutBoxes, petalRoom, infoOf, get moment() { return moment; }, arm() { momentArmed++; setTimeout(() => momentArmed--, 0); } };
