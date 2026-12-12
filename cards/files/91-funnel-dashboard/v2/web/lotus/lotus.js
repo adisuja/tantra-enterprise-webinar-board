@@ -108,6 +108,7 @@ function petalMaterial(tint) {
         float front = clamp((edge - vv)/0.14, 0.0, 1.0);
         float reach = clamp(mp.r*0.6 + v*0.6 + abs(u)*0.18 - 0.24, 0.0, 1.0);
         float amt = front * pow(smoothstep(0.0, 1.0, reach), 1.1);
+        amt = max(amt, 0.9 * smoothstep(0.98, 1.0, uFill)); // a configured petal: its chakra colour end to end (12 Dec), the skin's light and grain kept
         float lum = dot(diffuseColor.rgb, vec3(0.299,0.587,0.114));
         vec3 tinted = uTint * clamp(lum/0.86, 0.0, 1.15);
         diffuseColor.rgb = mix(diffuseColor.rgb, tinted, amt);
@@ -239,6 +240,8 @@ function applyModel(first) {
     if (ri === 0) { const p = mulPetal(i); const nb = p ? p.blocks : 0; if (!first && pt.blocks != null && nb > pt.blocks) pt.pulse = 1; pt.blocks = nb; target = nb / 4; }
     else { const t = ringTasks(ri)[i]; target = t ? (t.done ? 1 : Math.max(0, Math.min(1, t.progress || 0))) : 0; }
     pt.target = target; if (first) pt.fill = 0;
+    if (ri === 0) { const s = slotOf(i), hi = s % 2; pt.arm.rotation.y = -D2R(r.c.phase + s * 360 / r.c.petals) + Math.PI; // the petal's place follows its funnel number
+      pt.baseTilt = r.c.tilt + hi * 4; pt.baseY = r.c.y + hi * 0.06; pt.baseOrder = pt.mesh.renderOrder = (CHAKRAS.length - 1) * 10 + hi; } // high and low petals alternate by place
     pt.complete = ri === 0 ? (mulPetal(i) || {}).blocks >= 4 : !!(ringTasks(ri)[i] || {}).done;
     const isCur = !!cur && ((cur.kind === 'petal' && ri === 0 && cur.i === i) || (cur.kind === 'ring' && cur.ri === ri && cur.task === i));
     pt.selT = isCur ? 1 : 0; pt.cur = isCur;
@@ -318,13 +321,24 @@ async function loadFunnels() {
   sel.value = state.funnel;
 }
 let loadSeq = 0;
+const modelReady = () => !!state.model && state.model.funnel.id === state.funnel; // the petals only open for the funnel whose name shows
 async function loadModel(fresh) {
   const my = ++loadSeq; setStatus('Reading the funnel from the CRM');
   const { ok, j } = await api(`/api/lotus?funnel=${encodeURIComponent(state.funnel)}${fresh ? '&fresh=1' : ''}`);
   if (my !== loadSeq) return;
-  if (!ok || j.error) { setStatus(`The CRM did not answer: ${j.error || 'try Refresh'}`, true); return; }
+  if (!ok || j.error) { const tries = (loadModel.tries = (loadModel.tries || 0) + 1);
+    setStatus(`The CRM did not answer${j.error ? `: ${j.error}` : ''}. ${tries < 4 ? 'Trying again' : 'Press Refresh to try again'}.`, true);
+    if (!state.model || state.model.funnel.id !== state.funnel) note(`<b>The CRM is not answering for this funnel.</b> ${tries < 4 ? 'I am trying again.' : 'Press Refresh to try again.'}`, true);
+    if (tries < 4) setTimeout(() => { if (my === loadSeq) loadModel(fresh); }, 1500 * tries); return; }
+  loadModel.tries = 0;
   const first = !state.model || state.model.funnel.id !== j.funnel.id;
   if (j.main && state.snap) mergeSnapshot(j, state.snap); // lit state includes the Control Panel before applyModel, so a save that lights a ring is seen once, armed
+  const same = !first && j.stale && state.model.stale && state.model.built_at === j.built_at; // the same stale copy again: nothing to redraw
+  if (j.stale) { const n = loadModel.stale = (loadModel.stale || 0) + 1;
+    if (n === 1) note(`<b>The CRM is slow to answer.</b> These are the numbers I read at ${esc(new Date(j.built_at).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }))}; I refresh them by myself.`, true);
+    if (n <= 4) setTimeout(() => { if (my === loadSeq) loadModel(true); }, [20, 60, 300, 900][n - 1] * 1000); } // backs off, then waits for Refresh
+  else loadModel.stale = 0;
+  if (same) { setStatus(hintText()); return; }
   state.model = j; applyModel(first); setStatus(hintText());
   const ft = $('#ftype'); ft.hidden = !j.type; if (j.type) ft.textContent = j.type.label;
   if (j.main) loadSnapshot().then(CP => { if (my !== loadSeq || !CP) return; state.snap = CP; mergeSnapshot(state.model, CP); applyModel(false); setStatus(hintText()); renderPage(true); });
@@ -376,7 +390,7 @@ function countUp(el, a, b, unit, c) {
   requestAnimationFrame(step);
 }
 $('#hud').addEventListener('click', e => { const t = e.target.closest('.bz'); if (!t) return; if (t.dataset.petal !== '') go({ view:route.view, open:{ kind:'petal', i:+t.dataset.petal } }); else go({ view:'daily', open:null }); });
-$('#lvlseg').addEventListener('click', () => { const ri = +$('#lvlseg').dataset.ring || 0; go({ view:route.view, open: ri === 0 ? { kind:'petal', i:3 } : { kind:'ring', ri } }); });
+$('#lvlseg').addEventListener('click', () => { const ri = +$('#lvlseg').dataset.ring || 0; go({ view:route.view, open: ri === 0 ? { kind:'petal', i:Math.max(0, (state.model ? state.model.petals : []).findIndex(p => p.key === ENGINE_ORDER[0])) } : { kind:'ring', ri } }); });
 $('#setupseg').addEventListener('click', () => go({ view:'daily', open:null }));
 [$('#tantri'), $('#outl')].forEach(b => b.addEventListener('click', () => go({ view:'daily', open:null })));
 
@@ -391,11 +405,12 @@ function renderRail() {
 $('#rail').addEventListener('click', e => { const b = e.target.closest('button[data-ring]'); if (!b) return; const ri = +b.dataset.ring; go({ view:route.view, open: ri === 0 ? { kind:'petal', i:3 } : { kind:'ring', ri } }); });
 
 // ---------- KPI cards in the corners, one per engine, tied to its petal by a line ----------
+const slotOf = i => { const n = ENGINE_ORDER.indexOf((mulPetal(i) || {}).key); return n >= 0 ? n : i; }; // 12 Dec: petal 1 (Traffic) sits at the top, then 2, 3, 4 clockwise
 const petalNum = pt => pt.ri === 0 ? (ENGINE_ORDER.indexOf((mulPetal(pt.i) || {}).key) + 1 || pt.i + 1) : pt.i + 1; // Traffic 1, Reminder 2, Sales 3, Nurture 4
-const CORNER = ['tl', 'tr', 'br', 'bl']; // Reminder (top petal), Sales (right), Nurture (bottom), Traffic (left), clockwise
+const CORNER = ['tl', 'tr', 'br', 'bl']; // by place: top petal (1), right (2), bottom (3), left (4), clockwise
 function renderCards() {
   const m = state.model; if (!m) return;
-  $('#cards').innerHTML = m.petals.map((p, i) => `<button type="button" class="card" data-petal="${i}" data-c="${CORNER[i]}">
+  $('#cards').innerHTML = m.petals.map((p, i) => `<button type="button" class="card" data-petal="${i}" data-c="${CORNER[slotOf(i)]}">
     <div class="k"><i></i>${esc(p.name)}<em>${p.blocks * 25}%</em></div>
     <div class="bar">${[0, 1, 2, 3].map(k => `<s class="${k < p.blocks ? 'on' : ''}"></s>`).join('')}</div>
     ${p.kpis.slice(0, 3).map(k => `<div class="row"><span>${esc(k.label)}</span><b>${esc(fmt(k.value, k.unit))}</b></div>`).join('')}</button>`).join('');
@@ -496,15 +511,16 @@ function placeOverlay() {
   yEl.style.left = cx + 'px'; yEl.style.top = cy + 'px'; yEl.style.transform = `translate(-50%,-50%) scale(${(cam.px / cam.pxHome).toFixed(3)})`;
   document.documentElement.style.setProperty('--ax', `${(cx / innerWidth * 100).toFixed(1)}%`); document.documentElement.style.setProperty('--ay', `${(cy / innerHeight * 100).toFixed(1)}%`);
   placeNums(); placeMega(); placeBoxes();
+  const halos = [...document.querySelectorAll('#halos .halo')], col0 = CHAKRAS[0][state.palette];
+  rings[0].petals.forEach((pt, i) => { // the glow behind every lit petal follows the lotus in every view, so opening one petal never changes the others (12 Dec)
+    const hl = halos[i]; if (!hl) return; const [bx, by] = screenOf(pt, 0.08), [ex, ey] = screenOf(pt, 1), [mx, my] = screenOf(pt, 0.55), L = Math.hypot(ex - bx, ey - by) * 1.7, f = Math.floor(pt.fill * 4 + 1e-3) / 4;
+    hl.style.cssText = `left:${mx}px;top:${my}px;width:${L}px;height:${L}px;opacity:${(f * (0.85 + 0.15 * Math.sin(clock * 2 + i)) * (1 - pt.comp)).toFixed(3)};background:radial-gradient(circle, ${hexA(col0, 0.55)} 0%, ${hexA(col0, 0.22)} 38%, transparent 70%)`; });
   if (view.t > 0.02) return; // the corner cards and lines only show on the open stage
   const cards = [...document.querySelectorAll('#cards .card')], labels = [];
   const W = innerWidth, pad = 18, top = topH + 8, bot = 76; let lines = '';
-  const halos = [...document.querySelectorAll('#halos .halo')], col0 = CHAKRAS[0][state.palette];
   rings[0].petals.forEach((pt, i) => {
     const [lx, ly] = screenOf(pt, 1.13); if (labels[i]) { labels[i].style.left = lx + 'px'; labels[i].style.top = ly + 'px'; }
-    const hl = halos[i]; if (hl) { const [bx, by] = screenOf(pt, 0.08), [ex, ey] = screenOf(pt, 1), [mx, my] = screenOf(pt, 0.55), L = Math.hypot(ex - bx, ey - by) * 1.7, f = Math.floor(pt.fill * 4 + 1e-3) / 4;
-      hl.style.cssText = `left:${mx}px;top:${my}px;width:${L}px;height:${L}px;opacity:${(f * (0.85 + 0.15 * Math.sin(clock * 2 + i))).toFixed(3)};background:radial-gradient(circle, ${hexA(col0, 0.55)} 0%, ${hexA(col0, 0.22)} 38%, transparent 70%)`; }
-    const el = cards[i]; if (!el) return; const w = el.offsetWidth, h = el.offsetHeight, c = CORNER[i];
+    const el = cards[i]; if (!el) return; const w = el.offsetWidth, h = el.offsetHeight, c = CORNER[slotOf(i)];
     const x = c[1] === 'l' ? pad : W - w - pad, y = c[0] === 't' ? top : innerHeight - h - bot;
     el.style.left = x + 'px'; el.style.top = y + 'px';
     const [tx, ty] = screenOf(pt, 0.98), ax = c[1] === 'l' ? x + w : x, ay = c[0] === 't' ? y + h : y;
@@ -516,8 +532,8 @@ function placeNums() { // each petal's number just past its tip, for the ring be
   const numRing = moment ? moment.to : activeRing(), mp = menuPt(), show = !view.target || view.side;
   document.querySelectorAll('#labels .pnum').forEach(el => {
     const pt = rings[+el.dataset.r].petals[+el.dataset.i], on = show && pt.show > 0.6 && !mp && +el.dataset.r === numRing; // on the menu the number sits in its header
-    if (!on) { if (el.style.opacity !== '0') el.style.opacity = 0; return; }
-    const [x, y] = screenOf(pt, 1.07); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; el.style.opacity = 1;
+    if (!on) { if (el.style.opacity !== '0') { el.style.opacity = 0; el.style.pointerEvents = 'none'; } return; }
+    const [x, y] = screenOf(pt, 1.07); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; el.style.opacity = 1; el.style.pointerEvents = '';
   });
 }
 function placeMega() { // the two menu panels sit on the disc, either side of the petal, upright; the lotus pans so the disc fits
@@ -933,6 +949,7 @@ function autoNext(o, before) {
   }, wait);
 }
 async function act(action, args, btn, what) {
+  if (!modelReady()) { note('<b>This funnel has not loaded yet.</b> Nothing was saved. Press Refresh to try again.', true); return { ok:false }; }
   const box = btn && btn.closest('[data-rk]'), rk = box && box.dataset.rk, res = box && box.querySelector(':scope > .res, .res');
   if (btn) { btn.disabled = true; btn.classList.add('busy'); } if (res) { res.textContent = 'Saving in the CRM'; res.className = 'res'; }
   const { ok, j } = await api('/api/lotus/act', { method:'POST', body:JSON.stringify({ funnel:state.funnel, action, args }) }).catch(e => ({ ok:false, j:{ error:String(e.message || e) } }));
@@ -976,8 +993,8 @@ function watchSections() {
 }
 
 // ---------- header ----------
-$('#funnel').addEventListener('change', e => { if (e.target.value === '__new') { e.target.value = state.funnel; window.open('https://crm.usetantra.com/funnels', '_blank', 'noopener'); return; } state.funnel = e.target.value; state.snap = null; window.CP = null; go({ view:route.view, open:null }); loadModel(); });
-$('#lrefresh').addEventListener('click', () => { pgmain.querySelectorAll('.dirty').forEach(f => f.classList.remove('dirty')); loadModel(true); }); // Refresh always shows the CRM again
+$('#funnel').addEventListener('change', e => { if (e.target.value === '__new') { e.target.value = state.funnel; window.open('https://crm.usetantra.com/funnels', '_blank', 'noopener'); return; } state.funnel = e.target.value; state.snap = null; loadModel.tries = 0; loadModel.stale = 0; window.CP = null; go({ view:route.view, open:null }); loadModel(); });
+$('#lrefresh').addEventListener('click', () => { pgmain.querySelectorAll('.dirty').forEach(f => f.classList.remove('dirty')); loadModel.tries = 0; loadModel(true); }); // Refresh always shows the CRM again
 $('#palette').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.palette = b.dataset.p; applyPalette(); writeRouteHash(); });
 const sBtn = $('#sound');
 const syncSound = () => { sBtn.classList.toggle('on', soundOn); sBtn.textContent = soundOn ? 'Sound on' : 'Sound off'; sBtn.setAttribute('aria-pressed', soundOn); }; syncSound();
@@ -1008,10 +1025,13 @@ function hoverAt(e, el) { const p = pickAt(e.clientX, e.clientY); if (hover && h
 const unhover = () => { if (hover) hover.liftTarget = 0; hover = null; };
 for (const el of [canvas, $('#dock')]) {
   el.addEventListener('pointermove', e => hoverAt(e, el)); el.addEventListener('pointerleave', unhover);
-  el.addEventListener('click', e => { const p = pickAt(e.clientX, e.clientY); if (!p || !state.model) { if ((el.id === 'dock' && !p) || menuPt()) done(); return; } clickPetal(p); });
+  el.addEventListener('click', e => { const p = pickAt(e.clientX, e.clientY); if (!p || !modelReady()) { if (p && !modelReady()) note(statusErr ? `<b>${esc(statusText)}</b>` : '<b>Still reading this funnel from the CRM.</b> The petals open in a moment.', statusErr); if ((el.id === 'dock' && !p) || menuPt()) done(); return; } clickPetal(p); });
 }
+$('#labels').addEventListener('click', e => { const b = e.target.closest('.pnum'); if (!b || b.style.opacity === '0') return; const p = rings[+b.dataset.r].petals[+b.dataset.i];
+  if (!modelReady()) { note(statusErr ? `<b>${esc(statusText)}</b>` : '<b>Still reading this funnel from the CRM.</b> The petals open in a moment.', statusErr); return; } clickPetal(p); }); // a number opens its petal
 function clickPetal(p) {
   // a finished petal opens its numbers in the sidebar; an unfinished one opens its setup in the sidebar
+  if (view.side && openedPetal() === p && route.open.kind !== 'kpi') return done(); // a second click on the open petal closes it (12 Dec: never a click that does nothing)
   if (p.complete && !(view.side && openedPetal() === p && !route.open.menu && route.open.kind !== 'kpi')) { if (statsPt() === p) return go({ view:'lotus', open:null }); return go({ view:'lotus', open:menuOf(p) }); }
   if (p.ri === 0) go({ view:route.view, open:{ kind:'petal', i:p.i } }); else go({ view:route.view, open:{ kind:'ring', ri:p.ri, task:p.i } }); }
 
