@@ -1442,7 +1442,11 @@
   // Text as the person reads it. md: email clients render [text](link) and **bold**; chat apps show the raw characters, so they keep them.
   function rich(s, o) {
     o = o || {};
-    let t = String(s || '').replace(/\{\{\s*([\w.]+)(?:\|[^}]*)?\s*\}\}/g, (_, k) => `\u0001${k}\u0002${sampleOf(k)}\u0003`);
+    s = String(s || '');
+    // Same as the CRM's linksToText at send time: SMS, WhatsApp, LinkedIn, calls and posts cannot hyperlink,
+    // so [label](url) goes out as "label: url" and a line whose link is empty is dropped.
+    if (!o.md) s = s.split('\n').filter(l => !/\[[^\]\n]+\]\(\s*\)/.test(l)).join('\n').replace(/\[([^\]\n]+)\]\(([^\s)]*)\)/g, '$1: $2');
+    let t = s.replace(/\{\{\s*([\w.]+)(?:\|[^}]*)?\s*\}\}/g, (_, k) => `\u0001${k}\u0002${sampleOf(k)}\u0003`);
     t = esc(t);
     const lk = u => `<a class="n-a" href="${u.replace(/[\u0001-\u0003]|<[^>]*>/g, '')}" target="_blank" rel="noopener">`;
     if (o.md) {
