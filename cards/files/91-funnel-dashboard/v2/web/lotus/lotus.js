@@ -67,16 +67,15 @@ function petalGeometry(c) {
   }
   g.computeVertexNormals(); return g;
 }
-const blankTex = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); blankTex.needsUpdate = true;
 function petalMaterial(tint) {
   const m = new THREE.MeshPhysicalMaterial({ map:texBase, normalMap:texNorm, normalScale:new THREE.Vector2(0.9, 0.9), roughness:0.5, metalness:0, sheen:0.55, sheenRoughness:0.45, sheenColor:new THREE.Color(0xffffff), side:THREE.DoubleSide, alphaTest:0.02, transparent:true, depthWrite:true });
-  m.userData.u = { uTint:{ value:new THREE.Color(tint) }, uFill:{ value:0 }, uMaps:{ value:texMaps }, uGlow:{ value:0 }, uOcc:{ value:0 }, uFade:{ value:0 }, uInfo:{ value:blankTex }, uInfoA:{ value:0 }, uSel:{ value:0 } };
+  m.userData.u = { uTint:{ value:new THREE.Color(tint) }, uFill:{ value:0 }, uMaps:{ value:texMaps }, uGlow:{ value:0 }, uOcc:{ value:0 }, uFade:{ value:0 }, uSel:{ value:0 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, m.userData.u);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale; mapN.xy -= grain.yz * vec2(0.028, 0.017);'))
       .replace('#include <common>', `#include <common>
-        uniform vec3 uTint; uniform float uFill; uniform sampler2D uMaps; uniform float uGlow; uniform float uOcc; uniform float uFade; uniform sampler2D uInfo; uniform float uInfoA; uniform float uSel;
+        uniform vec3 uTint; uniform float uFill; uniform sampler2D uMaps; uniform float uGlow; uniform float uOcc; uniform float uFade; uniform float uSel;
         // the petal's surface grain (central rule: grain visible on every petal up close). A lotus petal's skin is a field of tiny
         // conical cells, longer than wide along the petal, with faint striations along the veins. Built procedurally so it stays
         // sharp at any zoom, and faded out (anti aliased) once a cell is smaller than about two pixels.
@@ -122,7 +121,7 @@ function petalMaterial(tint) {
         // inactive: faded toward the paper, keeping a faint hint of the chakra colour
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.985,0.99,0.99), uTint, 0.07), uFade);
         // the opened petal carries its own numbers, printed on the petal
-        vec4 inf = texture2D(uInfo, vMapUv); diffuseColor.rgb = mix(diffuseColor.rgb, inf.rgb, inf.a * uInfoA);`)
+        `)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * (0.13 + 0.10*(1.0-vMapUv.y)) * (1.0 - uFade*0.6) + uGlow*uTint*0.42*(0.4+0.6*front);`);
   };
@@ -165,13 +164,7 @@ const cupGlow = new THREE.Mesh(new THREE.CircleGeometry(0.6, 96), new THREE.Shad
   vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
   fragmentShader:`uniform float uA; varying vec2 vUv; void main(){ float d=distance(vUv,vec2(0.5))*2.0; gl_FragColor=vec4(vec3(1.0,0.48,0.12), pow(clamp(1.0-d,0.0,1.0),1.6)*uA); }` }));
 cupGlow.rotation.x = -Math.PI / 2; cupGlow.position.y = 0.58; cupGlow.renderOrder = 90; flower.add(cupGlow);
-// the menu backing: a big white translucent disc behind a finished petal that was clicked, so it comes to the front and its KPI
-// menu reads on the disc around it (11 Dec review). Parented to the petal's arm, so it sits on the petal's own axis.
-const backing = new THREE.Mesh(new THREE.CircleGeometry(1, 160), new THREE.ShaderMaterial({ transparent:true, depthTest:false, depthWrite:false, uniforms:{ uA:{ value:0 }, uTint:{ value:new THREE.Color(0xffffff) } },
-  vertexShader:`varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader:`uniform float uA; uniform vec3 uTint; varying vec2 vUv; void main(){ float d=distance(vUv,vec2(0.5))*2.0; float fw=max(fwidth(d),1e-4); float body=1.0-smoothstep(1.0-fw*1.5,1.0,d);
-    float rim=smoothstep(0.955,0.99,d)*body; vec3 col=mix(vec3(1.0), uTint, 0.05*(1.0-d)+0.6*rim); gl_FragColor=vec4(col, uA*(0.9*body+0.1*rim)); }` }));
-backing.rotation.x = -Math.PI / 2; backing.renderOrder = 110; backing.visible = false;
+
 
 // ---------- sound: bija chant on the table note over the table frequency; off until turned on ----------
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
@@ -261,7 +254,7 @@ function applyModel(first) {
   if (lit) drawYantra(lit, !first); else yEl.style.opacity = 0;
   const frac = litBlocks() / 16, c0 = CHAKRAS[a][state.palette];
   $('#aura').style.background = `radial-gradient(circle at var(--ax,50%) var(--ay,50%), ${hexA(c0, 0.05 + 0.22 * frac)} 0%, ${hexA(c0, 0.02 + 0.08 * frac)} 34%, transparent 62%)`;
-  renderRail(); renderCards(); renderHud(); renderMega();
+  renderRail(); renderCards(); renderHud();
 }
 const hexA = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a.toFixed(3)})`; };
 
@@ -369,7 +362,7 @@ function renderHud() {
     if (k === 'cost_month') { const cc = S('cost_per_call'), cl = S('cost_per_lead'); s = { ...s, how: [s.how, cc && cc.value != null ? `${fmt(cc.value, 'money', cc.currency)} per call` : '', cl && cl.value != null ? `${fmt(cl.value, 'money', cl.currency)} per lead` : ''].filter(Boolean).join('. ') }; }
     const prev = shown[k]; const up = prev != null && s.value != null && s.value !== prev; shown[k] = s.value;
     const none = s.value == null, pi = pk ? m.petals.findIndex(p => p.key === pk) : -1;
-    const val = none ? (k === 'rev_growth' ? 'Not connected yet' : (s.sub || 'Not measured')) : k === 'credits_month' ? `${Math.round(s.value).toLocaleString('en-US')} credits` : (k === 'rev_growth' && s.value > 0 ? '+' : '') + fmt(s.value, s.unit, s.currency);
+    const val = none ? (k === 'rev_growth' ? 'Not connected yet' : s.empty || 'Not measured') /* the worker's empty-state text ("Costs not entered"), never the period label (s.sub, "last 30 days"), which stays in the tooltip */ : k === 'credits_month' ? `${Math.round(s.value).toLocaleString('en-US')} credits` : (k === 'rev_growth' && s.value > 0 ? '+' : '') + fmt(s.value, s.unit, s.currency);
     return `<div class="bz ${none ? 'none' : ''} ${up ? 'flash' : ''}" data-biz="${k}" data-petal="${pi >= 0 ? pi : ''}" title="${tip(s)}"><span class="bl2"><svg class="i s12"><use href="#i-${ic}"/></svg>${esc(s.label)}</span><b ${up && k !== 'credits_month' ? `data-from="${prev}" data-v="${s.value}" data-u="${esc(s.unit || '')}" data-c="${esc(s.currency || '')}"` : ''}>${esc(val)}</b></div>`;
   }).join('');
   $('#hud').querySelectorAll('b[data-from]').forEach(el => countUp(el, +el.dataset.from, +el.dataset.v, el.dataset.u, el.dataset.c));
@@ -472,7 +465,7 @@ function placeBoxes() {
   const seen = new Set(inf.main.map(b => b.l)), all = [...inf.main, ...(inf.rest || []).filter(b => !seen.has(b.l) && seen.add(b.l))];
   if (!all.length) return hide();
   const { C } = petalRoom(pt);
-  const key = pt.ri + ':' + pt.i + ':' + JSON.stringify(all) + innerWidth + 'x' + innerHeight + ':' + rotKey + ':' + Math.round(menuT * 4) + ':' + Math.round(view.t * 4);
+  const key = pt.ri + ':' + pt.i + ':' + JSON.stringify(all) + innerWidth + 'x' + innerHeight + ':' + rotKey + ':' + Math.round(view.t * 4);
   if (key !== pboxKey) { pboxKey = key; pboxL = layoutBoxes(pt, all, C);
     if (pboxL) { const html = `<div class="kg" style="grid-template-columns:repeat(${pboxL.cols},118px)">${pboxL.boxes.map(boxHtml).join('')}</div>`;
       if (html !== pboxHtmlKey) { pboxHtmlKey = html; pbox.innerHTML = html; }
@@ -510,7 +503,7 @@ function placeOverlay() {
   tv.set(0, 0.62, 0).project(camera); const cx = (tv.x + 1) / 2 * innerWidth, cy = (1 - tv.y) / 2 * innerHeight;
   yEl.style.left = cx + 'px'; yEl.style.top = cy + 'px'; yEl.style.transform = `translate(-50%,-50%) scale(${(cam.px / cam.pxHome).toFixed(3)})`;
   document.documentElement.style.setProperty('--ax', `${(cx / innerWidth * 100).toFixed(1)}%`); document.documentElement.style.setProperty('--ay', `${(cy / innerHeight * 100).toFixed(1)}%`);
-  placeNums(); placeMega(); placeBoxes();
+  placeNums(); placeBoxes();
   const halos = [...document.querySelectorAll('#halos .halo')], col0 = CHAKRAS[0][state.palette];
   rings[0].petals.forEach((pt, i) => { // the glow behind every lit petal follows the lotus in every view, so opening one petal never changes the others (12 Dec)
     const hl = halos[i]; if (!hl) return; const [bx, by] = screenOf(pt, 0.08), [ex, ey] = screenOf(pt, 1), [mx, my] = screenOf(pt, 0.55), L = Math.hypot(ex - bx, ey - by) * 1.7, f = Math.floor(pt.fill * 4 + 1e-3) / 4;
@@ -529,28 +522,12 @@ function placeOverlay() {
   $('#leaders').innerHTML = lines;
 }
 function placeNums() { // each petal's number just past its tip, for the ring being built (and the petal on the menu)
-  const numRing = moment ? moment.to : activeRing(), mp = menuPt(), show = !view.target || view.side;
+  const numRing = moment ? moment.to : activeRing(), show = !view.target || view.side;
   document.querySelectorAll('#labels .pnum').forEach(el => {
-    const pt = rings[+el.dataset.r].petals[+el.dataset.i], on = show && pt.show > 0.6 && !mp && +el.dataset.r === numRing; // on the menu the number sits in its header
+    const pt = rings[+el.dataset.r].petals[+el.dataset.i], on = show && pt.show > 0.6 && +el.dataset.r === numRing; // on the menu the number sits in its header
     if (!on) { if (el.style.opacity !== '0') { el.style.opacity = 0; el.style.pointerEvents = 'none'; } return; }
     const [x, y] = screenOf(pt, 1.07); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`; el.style.opacity = 1; el.style.pointerEvents = '';
   });
-}
-function placeMega() { // the two menu panels sit on the disc, either side of the petal, upright; the lotus pans so the disc fits
-  const pt = menuPt(), A = $('#mpA'), B = $('#mpB'); if (!pt || !A || !B) return;
-  backing.getWorldPosition(iv); const cw = iv.clone(); iv.project(camera); const C = [(iv.x + 1) / 2 * innerWidth, (1 - iv.y) / 2 * innerHeight];
-  cw.x += backing.scale.x * flower.scale.x; cw.project(camera); const Rs = Math.hypot((cw.x + 1) / 2 * innerWidth - C[0], (1 - cw.y) / 2 * innerHeight - C[1]);
-  const Bs = screenOf(pt, 0.05), Ts = screenOf(pt, 1), L = uvScreen(pt, 0.1, 0.55), Rr = uvScreen(pt, 0.9, 0.55), pw = Math.hypot(Rr[0] - L[0], Rr[1] - L[1]) / 2 + 14;
-  const vertical = Math.abs(Ts[1] - Bs[1]) >= Math.abs(Ts[0] - Bs[0]); let a, b;
-  if (innerWidth < 700) { let lo = Math.max(Bs[1], Ts[1]); for (const v of [0, 0.1, 0.25, 0.5, 0.75, 1]) for (const u of [0.05, 0.3, 0.5, 0.7, 0.95]) lo = Math.max(lo, uvScreen(pt, u, v)[1]); const w = (innerWidth - 36) / 2, t = lo + 18, h = Math.max(160, innerHeight - t - 18); a = { l:12, t, w, h }; b = { l:24 + w, t, w, h }; } // phones: under the petal, side by side
-  else if (vertical) { const w = Math.max(176, Rs * 0.86 - pw), hh = Math.min(Rs * 0.7, (innerHeight - topH - 40) / 2); a = { l:C[0] - pw - w, t:C[1] - hh, w, h:hh * 2 }; b = { l:C[0] + pw, t:C[1] - hh, w, h:hh * 2 }; }
-  else { const h = Math.max(150, Math.min(Rs * 0.86 - pw, (innerHeight - topH - 40) / 2 - pw)), ww = Math.min(Rs * 0.8, innerWidth / 2 - 24); a = { l:C[0] - ww, t:C[1] - pw - h, w:ww * 2, h }; b = { l:C[0] - ww, t:C[1] + pw, w:ww * 2, h }; }
-  for (const [el, r] of [[A, a], [B, b]]) el.style.cssText = `left:${r.l.toFixed(0)}px;top:${r.t.toFixed(0)}px;width:${r.w.toFixed(0)}px;height:${r.h.toFixed(0)}px`;
-  const key = `${Math.round(a.w / 8)}x${Math.round(a.h / 8)}`; // short screens: tighter rows, then the top 2 KPIs per group, never clipped
-  for (const el of [A, B]) if (el.dataset.k !== key) { el.dataset.k = key; el.classList.remove('dense', 'denser'); for (const c of ['dense', 'denser']) if (el.scrollHeight > el.clientHeight + 2) el.classList.add(c); }
-  const tip = screenOf(pt, 1.1), l = Math.min(a.l, b.l, tip[0] - 20), rgt = Math.max(a.l + a.w, b.l + b.w, tip[0] + 20), top = Math.min(a.t, b.t, tip[1] - 20), bot = Math.max(a.t + a.h, b.t + b.h, tip[1] + 20);
-  const l0 = l - pan.x, r0 = rgt - pan.x, t0 = top - pan.y, b0 = bot - pan.y;
-  pan.tx = l0 < 14 ? 14 - l0 : r0 > innerWidth - 14 ? innerWidth - 14 - r0 : 0; pan.ty = t0 < topH + 10 ? topH + 10 - t0 : b0 > innerHeight - 14 ? innerHeight - 14 - b0 : 0;
 }
 const tint = ri => { const c = CHAKRAS[ri || 0][state.palette]; document.documentElement.style.setProperty('--tint', c); document.documentElement.style.setProperty('--soft', hexA(c, 0.1)); };
 
@@ -563,17 +540,17 @@ let session = { saved:[], failed:[] }; // writes made since the page opened, for
 function go(next, opt = {}) {
   const was = route.open, wasView = route.view;
   route.view = next.view || route.view; route.open = next.open || null;
-  if (!sameOpen(was, route.open)) { session = { saved:[], failed:[] }; WZ = {}; }
+  if (!sameOpen(was, route.open)) { session = { saved:[], failed:[] }; WZ = {}; document.body.classList.remove('sheetfull'); }
   document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.v === route.view));
   const o = route.open, paged = !!o || route.view !== 'lotus';
   view.target = paged ? 1 : 0; document.body.classList.toggle('paged', paged);
-  view.side = !!o; document.body.classList.toggle('side', view.side);
+  view.side = !!o; document.body.classList.toggle('side', view.side); if (!view.side) document.body.classList.remove('sheetfull');
   rings.forEach(r => r.petals.forEach(pt => { pt.blinkT = 0; pt.openT = 0; }));
   const op = openedPetal(); if (op) { op.blinkT = 1; op.openT = 1; }
   if (route.open && !sameOpen(was, route.open)) playLayer(CHAKRAS[route.open.kind === 'petal' ? 0 : route.open.ri]);
   pushNext = !opt.fromHash && (!sameOpen(was, route.open) || wasView !== route.view); // set before the page renders: its section tracker writes the hash first
   renderPage(false, opt.block ?? (route.open && route.open.block), opt.keepScroll || (sameOpen(was, route.open) && wasView === route.view));
-  renderMega(); writeRouteHash();
+  writeRouteHash();
 }
 function openedPetal() {
   const o = route.open; if (!o) return null;
@@ -584,7 +561,6 @@ function openedPetal() {
 }
 const sameOpen = (a, b) => (!a && !b) || (a && b && a.kind === b.kind && a.i === b.i && a.ri === b.ri && !!a.menu === !!b.menu);
 const menuOf = pt => pt.ri === 0 ? { kind:'petal', i:pt.i, menu:true } : { kind:'ring', ri:pt.ri, task:pt.i, menu:true };
-const menuPt = () => null; // 12 Dec: a finished petal's numbers live in the sidebar; no disc menu over the lotus
 const statsPt = () => route.open && route.open.menu ? openedPetal() : null;
 function writeRouteHash(block) {
   const o = route.open, x = { v: route.view !== 'lotus' ? route.view : null };
@@ -700,7 +676,7 @@ function jumpBlock(key, smooth) { // to a block: the wizard turns to its first q
   if (wizOn()) { const p = mulPetal(route.open.i), i = wizSteps(p).findIndex(x => x.key === key); if (i >= 0) { WZ[p.key] = i; page.scrollTop = 0; applyWizard(); return; } }
   const sec = $(`#blk-${CSS.escape(key)}`); if (sec) sec.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block:'start' });
 }
-const wizTop = chips => `<div class="wz" id="wz"><div class="wzt"><span id="wzstep"></span><b id="wzpct"></b></div><div class="wztrack"><s id="wzfill" style="width:${wzLast}%"></s></div><p id="wzsub"></p>${chips}</div>`;
+const wizTop = chips => `<div class="wz" id="wz"><div class="wzt"><span id="wzstep"></span><b id="wzpct"></b><button type="button" class="wzx" data-done="1" aria-label="Close" title="Close">×</button></div><div class="wztrack"><s id="wzfill" style="width:${wzLast}%"></s></div><p id="wzsub"></p>${chips}</div>`;
 const wizNav = () => `<nav class="wznav"><button type="button" class="go alt" id="wzback">Back</button><button type="button" class="lnk" id="wzskip" hidden>Skip for now</button><button type="button" class="go" id="wznext">Next</button></nav>`;
 function petalPage(i) {
   const p = mulPetal(i), c = CHAKRAS[0]; tint(0);
@@ -803,25 +779,6 @@ function statsPage(pt) { // a finished petal: its numbers in the sidebar, block 
     <footer class="pf"><button type="button" class="go big" data-done="1">Close</button><button type="button" class="go alt" data-medit="1">Edit the setup</button></footer>`;
   pgside.innerHTML = '';
 }
-function renderMega() {
-  const el = $('#mega'), pt = menuPt(); document.body.classList.toggle('menu', !!pt);
-  if (!pt) { clearTimeout(renderMega.t); renderMega.t = setTimeout(() => { if (!menuPt()) { el.hidden = true; el.innerHTML = ''; } }, 360); return; }
-  clearTimeout(renderMega.t);
-  const gs = megaGroups(pt), c = rings[pt.ri].c, cost = g => g.items.length + 1, total = gs.reduce((n, g) => n + cost(g), 3); // balance the two panels by rows (the header counts as 3)
-  let half = 0, acc = 3; while (half < gs.length && acc + cost(gs[half]) <= total / 2 + 1) acc += cost(gs[half++]); half = Math.max(1, half) + 1;
-  const grp = (g, gi) => `<div class="mg"><h5>${esc(g.title)}</h5>${g.items.map((k, ki) => `<button type="button" data-kpi="${gi}.${ki}"><span>${esc(k.label)}</span><b>${esc(fmt(k.value, k.unit, k.currency))}</b></button>`).join('')}</div>`;
-  const head = `<div class="mhead"><i>${petalNum(pt)}</i><div><b>${esc(petalName(pt))}</b><small>${esc(c.name)} · ${pt.ri === 0 ? 'all 4 blocks lit' : 'done'}</small></div></div>`;
-  const acts = `<div class="mact"><button type="button" class="go alt" data-medit="1">Edit the setup</button><button type="button" class="go alt" data-mclose="1">Close</button></div>`;
-  el.style.setProperty('--c', c[state.palette]);
-  el.innerHTML = `<div class="mp" id="mpA">${head}${gs.slice(0, half - 1).map((g, k) => grp(g, k)).join('')}</div><div class="mp" id="mpB">${gs.slice(half - 1).map((g, k) => grp(g, k + half - 1)).join('')}${acts}</div>`;
-  el.hidden = false;
-}
-$('#mega').addEventListener('click', e => {
-  const pt = menuPt(); if (!pt) return;
-  const k = e.target.closest('[data-kpi]'); if (k) return openKpi(k.dataset.kpi);
-  if (e.target.closest('[data-medit]')) return go({ view:'lotus', open: pt.ri === 0 ? { kind:'petal', i:pt.i } : { kind:'ring', ri:pt.ri, task:pt.i } });
-  if (e.target.closest('[data-mclose]')) return go({ view:'lotus', open:null });
-});
 function openKpi(s) { const pt = openedPetal(); if (!pt) return; const [g, k] = String(s).split('.').map(Number); go({ view:'lotus', open:{ kind:'kpi', ri:pt.ri, i:pt.i, g:g || 0, k:k || 0 } }, { keepScroll:false }); }
 function kpiPage(o) {
   const pt = openedPetal(), gs = megaGroups(pt), gi = gs[o.g] ? o.g : 0, gr = gs[gi], ki = gr && gr.items[o.k] ? o.k : 0, k = gr && gr.items[ki], c = CHAKRAS[o.ri]; tint(o.ri);
@@ -1006,7 +963,7 @@ function applyPalette() {
   document.documentElement.style.setProperty('--mt', CHAKRAS[0][state.palette]);
   tint(route.open && route.open.kind === 'ring' ? route.open.ri : 0); if (state.model) { applyModel(false); renderPage(true); }
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && (route.open || route.view !== 'lotus')) { if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return document.activeElement.blur(); done(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && (route.open || route.view !== 'lotus')) { if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) document.activeElement.blur(); done(); } }); // one Escape closes, even from inside a field
 
 // ---------- picking: exact petal shape from the texture's alpha ----------
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let hover = null;
@@ -1025,7 +982,7 @@ function hoverAt(e, el) { const p = pickAt(e.clientX, e.clientY); if (hover && h
 const unhover = () => { if (hover) hover.liftTarget = 0; hover = null; };
 for (const el of [canvas, $('#dock')]) {
   el.addEventListener('pointermove', e => hoverAt(e, el)); el.addEventListener('pointerleave', unhover);
-  el.addEventListener('click', e => { const p = pickAt(e.clientX, e.clientY); if (!p || !modelReady()) { if (p && !modelReady()) note(statusErr ? `<b>${esc(statusText)}</b>` : '<b>Still reading this funnel from the CRM.</b> The petals open in a moment.', statusErr); if ((el.id === 'dock' && !p) || menuPt()) done(); return; } clickPetal(p); });
+  el.addEventListener('click', e => { const p = pickAt(e.clientX, e.clientY); if (!p || !modelReady()) { if (p && !modelReady()) note(statusErr ? `<b>${esc(statusText)}</b>` : '<b>Still reading this funnel from the CRM.</b> The petals open in a moment.', statusErr); if (el.id === 'dock' && !p) done(); return; } clickPetal(p); });
 }
 $('#labels').addEventListener('click', e => { const b = e.target.closest('.pnum'); if (!b || b.style.opacity === '0') return; const p = rings[+b.dataset.r].petals[+b.dataset.i];
   if (!modelReady()) { note(statusErr ? `<b>${esc(statusText)}</b>` : '<b>Still reading this funnel from the CRM.</b> The petals open in a moment.', statusErr); return; } clickPetal(p); }); // a number opens its petal
@@ -1038,7 +995,7 @@ function clickPetal(p) {
 // ---------- camera: the lotus in the middle, or small in the floating dock at the top right ----------
 // the rings that show fill the screen; upright inner petals rise toward the camera and draw larger, so they get more room (tips and numbers stay clear of the bars)
 const extOf = a => Math.max(...CHAKRAS.slice(0, a + 1).map(c => (c.r + c.len * Math.cos(D2R(c.tilt))) * (1.04 + 0.72 * Math.sin(D2R(c.tilt)))));
-const ext = { v:extOf(0) }, pan = { x:0, y:0, tx:0, ty:0 }; let menuT = 0;
+const ext = { v:extOf(0) };
 const view = { t:0, target:0, side:false }, cam = { px:1, pxHome:1 };
 let topH = 120;
 function measureTop() { const r = $('#hud').getBoundingClientRect(); topH = r.height ? r.bottom : 72; document.documentElement.style.setProperty('--trw', $('#tools').offsetWidth + 'px'); document.documentElement.style.setProperty('--top', topH + 'px'); }
@@ -1048,15 +1005,20 @@ function placeCamera() {
   const w = innerWidth, h = innerHeight, e = view.t < 0.5 ? 4 * view.t ** 3 : 1 - (-2 * view.t + 2) ** 3 / 2;
   const homeX = w / 2, homeY = (topH + h) / 2 - 4, homePx = Math.max(120, Math.min(w - 40, h - topH - 24) / 2); // the lotus is the screen: the pills float on it
   let D = dockSize(), dockX = w - 24 - D / 2, dockY = topH + 16 + D / 2, dockPx = D / 2 * 0.72; // petals rise toward the camera, so the flower draws larger than EXTENT
-  if (view.side && w >= 860) { const S = sideW(); dockX = (w - S) / 2; dockY = (topH + h) / 2; dockPx = Math.max(140, Math.min(w - S - 40, h - topH - 16) / 2 * 0.94); } // open petal: the lotus stays big beside the sidebar
-  const cx = homeX + (dockX - homeX) * e + pan.x, cy = homeY + (dockY - homeY) * e + pan.y, px = (homePx + (dockPx - homePx) * e) * (1 - 0.1 * menuT); // the menu steps back a little so its disc fits
+  if (view.side && w <= 860) { const sh = sheetH || h * 0.54; dockX = w / 2; dockY = (topH + h - sh) / 2; dockPx = Math.max(70, Math.min(w - 32, h - sh - topH - 12) / 2 * 0.94); } // phones: the sidebar is a bottom sheet and the lotus sits above it
+  else if (view.side) { const S = sideW(); dockX = (w - S) / 2; dockY = (topH + h) / 2; dockPx = Math.max(140, Math.min(w - S - 40, h - topH - 16) / 2 * 0.94); } // open petal: the lotus stays big beside the sidebar
+  const cx = homeX + (dockX - homeX) * e, cy = homeY + (dockY - homeY) * e, px = homePx + (dockPx - homePx) * e;
   cam.px = px; cam.pxHome = homePx;
   const fov = D2R(camera.fov), dist = ext.v * (h / 2) / (px * Math.tan(fov / 2));
   camera.position.set(0, dist, 0.001); camera.lookAt(0, 0, 0);
   camera.setViewOffset(w, h, w / 2 - cx, h / 2 - cy, w, h); camera.updateProjectionMatrix();
   const dk = document.documentElement.style; dk.setProperty('--dock', D + 'px');
 }
-function resize() { const w = innerWidth, h = innerHeight; decalGen++; renderer.setSize(w, h, false); camera.aspect = w / h; measureTop(); placeCamera(); }
+let sheetH = 0; new ResizeObserver(() => { sheetH = page.offsetHeight; }).observe(page); // phone sheet height, read once per change instead of every frame
+const sheetFull = on => { document.body.classList.toggle('sheetfull', on); $('#sheetgrip').setAttribute('aria-expanded', String(on)); };
+$('#sheetgrip').addEventListener('click', () => sheetFull(!document.body.classList.contains('sheetfull')));
+page.addEventListener('focusin', e => { if (innerWidth <= 860 && page.classList.contains('wizmode') && e.target.matches('input, textarea, select')) sheetFull(true); });
+function resize() { const w = innerWidth, h = innerHeight; if (w > 860) document.body.classList.remove('sheetfull'); decalGen++; renderer.setSize(w, h, false); camera.aspect = w / h; measureTop(); placeCamera(); }
 addEventListener('resize', resize); resize();
 
 // ---------- the ring moment: a save lights a ring; its chant and title play, the lotus turns, the lit ring compresses and the next one grows in ----------
@@ -1086,23 +1048,17 @@ function frame(now) {
   const dv = view.target - view.t; view.t = Math.abs(dv) < 0.002 ? view.target : view.t + Math.sign(dv) * Math.min(Math.abs(dv), dt / 0.75);
   if (moment) stepMoment(dt);
   ext.v = approach(ext.v, extOf(moment ? (moment.t > 1.5 ? moment.to : moment.from) : (state.model ? activeRing() : 0)), 2.4, dt);
-  const mp = menuPt(); menuT = approach(menuT, mp ? 1 : 0, 7, dt); if (!mp) { pan.tx = 0; pan.ty = 0; }
   // the clicked petal comes to the top: the lotus turns until it points up (and stays turned on its KPI page)
-  const up = mp; // 12 Dec: nothing turns the lotus for a petal's numbers any more
   const openPt = view.side ? openedPetal() : null; // the opened petal comes out of a lit, compressed ring while it is open
-  if (!up) menuRot = wrapPi(menuRot); // never unwinds more than half a turn
-  const rotTo = up ? menuRot + wrapPi(Math.PI - up.arm.rotation.y - menuRot) : 0;
+  menuRot = wrapPi(menuRot); const rotTo = 0; // 12 Dec: nothing turns the lotus for a petal's numbers any more
   menuRot = approach(menuRot, rotTo, 3.4, dt); flower.rotation.y = momentRot + menuRot;
   if (!moment && Math.abs(rotTo - menuRot) < 0.01) { const rk = Math.round(wrapPi(menuRot) * 30); if (rk !== rotKey) { rotKey = rk; decalGen++; } }
-  pan.x = approach(pan.x, pan.tx, 4, dt); pan.y = approach(pan.y, pan.ty, 4, dt);
   placeCamera();
   const b = 1 + 0.005 * Math.sin(clock * Math.PI * 2 / 6); flower.scale.set(b, 1, b);
-  if (mp) { const c = rings[mp.ri].c; if (backing.parent !== mp.arm) mp.arm.add(backing); backing.position.set(0, 0, c.r + 0.56 * c.len * Math.cos(D2R(c.tilt))); backing.scale.setScalar((innerWidth < 700 ? 2.6 : 1.2) * c.len); backing.material.uniforms.uTint.value.set(c[state.palette]); } // phones: the disc covers the screen
-  backing.material.uniforms.uA.value = menuT; backing.visible = menuT > 0.01;
   const frac = litBlocks() / 16; cupGlow.material.uniforms.uA.value = 0.32 + 0.4 * frac + 0.05 * Math.sin(clock * 2);
   rings.forEach((r, ri) => r.petals.forEach((pt, pi) => {
     const d = pt.target - pt.fill; pt.fill = Math.abs(d) < 0.001 ? pt.target : pt.fill + Math.sign(d) * Math.min(Math.abs(d), dt * 0.6 * (1 - 0.3 * pi / r.petals.length));
-    pt.show = approach(pt.show, pt.showT, 4.2, dt); pt.comp = approach(pt.comp, up === pt || openPt === pt ? 0 : pt.compT, 2.6, dt); pt.sel = approach(pt.sel, Math.max(pt.selT, pt.openT), 3, dt);
+    pt.show = approach(pt.show, pt.showT, 4.2, dt); pt.comp = approach(pt.comp, openPt === pt ? 0 : pt.compT, 2.6, dt); pt.sel = approach(pt.sel, Math.max(pt.selT, pt.openT), 3, dt);
     pt.mesh.visible = pt.show > 0.01;
     pt.fade = approach(pt.fade, pt.fadeT, 3, dt); pt.active = approach(pt.active, pt.activeT, 3, dt); pt.lift = approach(pt.lift, pt.liftTarget, 14, dt); pt.open = approach(pt.open, pt.openT, 4.5, dt);
     pt.blink = approach(pt.blink || 0, pt.blinkT || 0, 6, dt); pt.glowBoost = Math.max(0, (pt.glowBoost || 0) - dt * 0.4);
@@ -1121,8 +1077,7 @@ function frame(now) {
     const sh = pt.show < 1 ? 1 - Math.pow(1 - pt.show, 3) : 1, cm = (1 - 0.3 * pt.comp) * sh; // grows in from its base when its ring is revealed; compresses once lit
     pt.mesh.scale.set(sc * (1 + eo * (ri === 0 ? 0 : 0.08)) * cm, sc * cm, sc * cm);
     // the opened petal paints over its own ring and every ring behind it, and stays under the inner rings in front of it
-    pt.mesh.renderOrder = mp === pt && o > 0.01 ? 120 : o > 0.01 ? pt.baseOrder - (pt.baseOrder % 10) + 9 : pt.baseOrder; pt.mat.depthTest = !(o > 0.35); pt.mat.depthWrite = !(o > 0.35); pt.mesh.receiveShadow = !(o > 0.35); // on the menu the petal comes to the very front, over its disc
-        u.uInfo.value = blankTex; u.uInfoA.value = 0; // nothing is printed on the petal skin: the opened petal's cards sit over it (placeBoxes)
+    pt.mesh.renderOrder = o > 0.01 ? pt.baseOrder - (pt.baseOrder % 10) + 9 : pt.baseOrder; pt.mat.depthTest = !(o > 0.35); pt.mat.depthWrite = !(o > 0.35); pt.mesh.receiveShadow = !(o > 0.35); // on the menu the petal comes to the very front, over its disc
   }));
   renderer.render(scene, camera); placeOverlay();
   requestAnimationFrame(frame);
