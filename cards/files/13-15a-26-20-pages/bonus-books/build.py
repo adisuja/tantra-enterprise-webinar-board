@@ -92,7 +92,8 @@ def cover(book, pal):
     b, c = BOOKS[book], PAL[(book, pal)]
     art = f'art/{book}-{pal}.webp'
     tone = 'ink' if b.get('light') else 'white'
-    mark, word = f'../src/assets/img/tantra-mark-{tone}.png', f'../src/assets/img/tantra-word-{tone}.png'
+    mark = '../../brand-mark/tantra-mark-light.svg' if tone == 'ink' else '../../brand-mark/tantra-mark-dark.svg'  # the approved vector mark
+    word = f'../../brand-mark/tantra-word-{tone}.svg'
     return f"""<section class="cv{' cv--long' if len(b['title']) > 2 else ''}{' cv--light' if b.get('light') else ''}" id="{book}-{pal}" style="background-image:url({art});--accent:{c['accent']};--ink:{c['ink']};--glow:{c['glow']};--paper:{c.get('paper', '255 255 255')}">
   <div class="in">
     <div class="top"><p class="logo"><img src="{mark}" alt=""><img src="{word}" alt="Tantra"><sup>&copy;</sup></p><p class="no">Bonus <b>{b['no']}</b></p></div>

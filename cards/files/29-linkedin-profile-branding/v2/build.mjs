@@ -105,7 +105,7 @@ function cover(k, cap) {
   <div class="grid" style="-webkit-mask-image:linear-gradient(90deg,#000 0%,rgba(0,0,0,.6) 40%,transparent 62%)"></div>
   <div style="position:absolute;inset:0;background:radial-gradient(ellipse 420px 300px at 600px 430px,rgba(109,74,255,.55),transparent 70%),radial-gradient(ellipse 520px 260px at 1080px -60px,rgba(109,74,255,.16),transparent 70%)"></div>
   ${trafficSvg(560, H, 600, 300)}
-  <img src="${u('tantra-mark-white.png')}" style="position:absolute;left:36px;top:24px;height:72px;filter:drop-shadow(0 0 14px rgba(255,214,150,.35))">
+  <img src="${('file://' + path.join(HERE, '../../brand-mark/tantra-mark-dark.svg'))}" style="position:absolute;left:36px;top:24px;height:72px;filter:drop-shadow(0 0 14px rgba(255,214,150,.35))">
   <img src="${u('tantra-word-white.png')}" style="position:absolute;left:130px;top:46px;height:30px">
   ${personImg(k, 636, 560, H, 22)}
   <div style="position:absolute;left:806px;top:${c.lines ? 44 : 58}px;width:520px">
@@ -127,7 +127,7 @@ function evangelistCover(k, cap) {
   <div class="grid" style="-webkit-mask-image:linear-gradient(90deg,#000 0%,rgba(0,0,0,.6) 30%,transparent 50%)"></div>
   <div style="position:absolute;inset:0;background:radial-gradient(ellipse 520px 300px at 760px 430px,rgba(109,74,255,.45),transparent 70%),radial-gradient(ellipse 520px 260px at 1300px -60px,rgba(109,74,255,.18),transparent 70%)"></div>
   ${trafficSvg(520, H, 520, 300)}
-  <img src="${u('tantra-mark-white.png')}" style="position:absolute;left:36px;top:24px;height:72px;filter:drop-shadow(0 0 14px rgba(255,214,150,.35))">
+  <img src="${('file://' + path.join(HERE, '../../brand-mark/tantra-mark-dark.svg'))}" style="position:absolute;left:36px;top:24px;height:72px;filter:drop-shadow(0 0 14px rgba(255,214,150,.35))">
   <img src="${u('tantra-word-white.png')}" style="position:absolute;left:130px;top:46px;height:30px">
   <div style="position:absolute;right:0;top:0;width:640px;height:${H}px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 26%)">
     <img src="${ASSET('tantra-collage-strips-violet-1330x700.png')}" style="position:absolute;right:0;top:0;height:${H}px;width:${Math.round(H * 1330 / 700)}px">
@@ -268,7 +268,7 @@ function consult() {
     <div style="display:inline-flex;align-items:center;gap:12px;margin-top:24px;background:#6d4aff;border-radius:999px;padding:15px 28px;font-weight:750;font-size:22px">${c.cta}<span>&#8594;</span></div>
   </div>
   <div style="position:absolute;left:688px;top:52px;width:450px;background:rgba(18,20,32,.92);border:1px solid rgba(167,139,250,.25);border-radius:22px;padding:24px 26px;box-shadow:0 30px 70px rgba(0,0,0,.55)">
-    <div style="display:flex;align-items:center;gap:10px"><img src="${u('tantra-mark-white.png')}" style="height:30px"><div><div style="font-weight:750;font-size:17px">${c.card_title}</div><div style="font-size:13px;color:#8d93a8;margin-top:2px">45 min &#183; Video call</div></div></div>
+    <div style="display:flex;align-items:center;gap:10px"><img src="${('file://' + path.join(HERE, '../../brand-mark/tantra-mark-dark.svg'))}" style="height:30px"><div><div style="font-weight:750;font-size:17px">${c.card_title}</div><div style="font-size:13px;color:#8d93a8;margin-top:2px">45 min &#183; Video call</div></div></div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:20px">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => `<div style="text-align:center;font-size:11px;color:#6b7086;font-weight:700">${d}</div>`).join('')}${days}</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px">${slots.map((s, i) => `<div style="border-radius:10px;padding:10px;text-align:center;font-weight:700;font-size:15px;${i === 1 ? 'background:#6d4aff;color:#fff' : 'border:1px solid rgba(167,139,250,.35);color:#d9d2ff'}">${s}</div>`).join('')}</div>
   </div>

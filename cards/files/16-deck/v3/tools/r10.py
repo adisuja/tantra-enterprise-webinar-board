@@ -76,7 +76,7 @@ def slides():
     S = []
     S.append(f'''<!-- 1 GOING LIVE (QS 1), round 11 -->
 <section class="slide" id="s-live" data-title="Going live now" data-bg="dim" data-reel="9">
-  <div class="live11" data-a="rise" data-d=".2"><img src="{LOGO}" alt="Tantra"><h1 class="t"><i class="dot"></i>Going live now</h1></div>
+  <div class="live11" data-a="rise" data-d=".2"><div class="tantra-mark mk11" data-variant="light" data-motion="sway" role="img" aria-label="Tantra"></div><h1 class="t"><i class="dot"></i>Going live now</h1></div>
   <aside class="notes"><p><b>Minute 0. QS slide 1.</b> "We're live, folks." Ask where people are joining from; say you're in Bangalore. Ask what they sell and who they sell to. Phones, Outlook and WhatsApp away.</p></aside>
 </section>''')
     S.append('''<!-- 2 ENGAGE IN THE CHAT (QS 2), round 11 -->

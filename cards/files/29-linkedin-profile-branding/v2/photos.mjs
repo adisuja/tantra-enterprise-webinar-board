@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(HERE, 'src');
 const OUT = path.join(HERE, 'assets');
 const SHOTS = path.join(HERE, 'shots');
-const BRAND = '/Users/adithyamurali/tantra-content/content/brand/assets';
+const BRAND = path.join(HERE, '../../brand-mark'); // approved vector mark, 16 Dec 2026
 const u = (p) => 'file://' + (p.startsWith('/') ? p : path.join(SRC, p));
 const S = 800; // design size; rendered at 1.5x = 1200 px
 
@@ -24,19 +24,19 @@ const LOGOS = {
   // A: white mark on deep violet, glow behind the head. Strongest on both light and dark feeds.
   a: `<div class="c" style="${ground}">${grid}
     <div style="position:absolute;left:50%;top:60%;width:420px;height:420px;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(255,236,200,.38),transparent 65%)"></div>
-    <img src="${u(BRAND + '/tantra-mark-white.png')}" style="position:absolute;left:50%;top:50%;width:700px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 18px rgba(167,139,250,.45)) saturate(1.25) brightness(1.08)"></div>`,
+    <img src="${u(BRAND + '/tantra-mark-dark.svg')}" style="position:absolute;left:50%;top:50%;width:700px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 18px rgba(167,139,250,.45))"></div>`,
   // B: white mark on a brighter violet to indigo gradient, for maximum colour in the feed.
   b: `<div class="c" style="background:linear-gradient(135deg,#7d5cff 0%,#5a3bf0 45%,#2a1c8f 100%)">
     <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 62%,rgba(255,255,255,.28),transparent 45%)"></div>
-    <img src="${u(BRAND + '/tantra-mark-white.png')}" style="position:absolute;left:50%;top:50%;width:700px;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 22px rgba(10,6,40,.55)) saturate(1.3) brightness(1.1)"></div>`,
+    <img src="${u(BRAND + '/tantra-mark-dark.svg')}" style="position:absolute;left:50%;top:50%;width:700px;transform:translate(-50%,-50%);filter:drop-shadow(0 6px 22px rgba(10,6,40,.55))"></div>`,
   // C: ink mark on warm white with a soft violet halo, the light option.
   c: `<div class="c" style="background:radial-gradient(circle at 50% 45%,#ffffff 0%,#f4f1ff 55%,#e4ddff 100%)">
-    <img src="${u(BRAND + '/tantra-mark-ink.png')}" style="position:absolute;left:50%;top:50%;width:720px;transform:translate(-50%,-50%);filter:saturate(1.2) contrast(1.05)"></div>`,
+    <img src="${u(BRAND + '/tantra-mark-light.svg')}" style="position:absolute;left:50%;top:50%;width:720px;transform:translate(-50%,-50%);"></div>`,
 };
 
-// Custom logos from the newest mark (usetantra.com /brand/tantra-mark-hub.webp, 968 x 872), Adi 2026-11-13.
-const HUB = u('tantra-mark-hub.webp');
-const glowMark = (w, top, extra = '') => `<img src="${HUB}" style="position:absolute;left:50%;top:${top}px;width:${w}px;transform:translateX(-50%);filter:saturate(1.4) brightness(.96) contrast(1.12) drop-shadow(0 0 4px rgba(255,214,150,.45)) drop-shadow(0 0 16px rgba(139,108,255,.45))${extra}">`;
+// Custom logos from the newest mark (approved vector mark, brand-mark/tantra-mark-dark.svg), Adi 2026-11-13.
+const HUB = u(BRAND + '/tantra-mark-dark.svg');
+const glowMark = (w, top, extra = '') => `<img src="${HUB}" style="position:absolute;left:50%;top:${top}px;width:${w}px;transform:translateX(-50%);filter:drop-shadow(0 0 4px rgba(255,214,150,.45)) drop-shadow(0 0 16px rgba(139,108,255,.45))${extra}">`;
 LOGOS.d = `<div class="c" style="background:radial-gradient(circle at 50% 70%,#3a22a8 0%,#1a1056 34%,#0a0820 62%,#05060a 100%)">
   <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 72%,rgba(255,226,180,.10),transparent 26%)"></div>
   ${glowMark(820, 40)}
@@ -59,7 +59,7 @@ function photo(k) {
     <div style="position:absolute;left:50%;top:44%;width:620px;height:620px;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(139,108,255,.55),transparent 62%)"></div>
     <img src="${u(`cutouts/${k}.png`)}" style="position:absolute;left:${(S - w) / 2}px;top:118px;width:${w}px;filter:drop-shadow(0 0 30px rgba(109,74,255,.45))">
     <div style="position:absolute;inset:14px;border-radius:50%;padding:7px;background:conic-gradient(from 200deg,#8b6cff,#c4b5fd,#f5c76b,#8b6cff);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude"></div>
-    <div style="position:absolute;left:574px;top:574px;width:118px;height:118px;border-radius:50%;background:#05060a;border:5px solid #8b6cff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 26px rgba(0,0,0,.5)"><img src="${u(BRAND + '/tantra-mark-white.png')}" style="width:96px"></div></div>`;
+    <div style="position:absolute;left:574px;top:574px;width:118px;height:118px;border-radius:50%;background:#05060a;border:5px solid #8b6cff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 26px rgba(0,0,0,.5)"><img src="${u(BRAND + '/tantra-mark-dark.svg')}" style="width:96px"></div></div>`;
 }
 
 const CSS = `*{margin:0;padding:0;box-sizing:border-box}html,body{background:transparent}.c{position:relative;width:${S}px;height:${S}px;overflow:hidden}`;

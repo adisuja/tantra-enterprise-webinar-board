@@ -20,8 +20,7 @@ def fonts():
             % (b64(f'{TOOLS}/inter-latin-var.woff2'), b64(f'{TOOLS}/instrument-serif-latin-italic.woff2')))
 
 # The living logo (head, branches and the signal layer that js/logo.js draws over them)
-LOGO = ('<span class="tl2" aria-hidden="true"><span class="tl2-aura"></span><img class="tl2-head" src="assets/logo/head2.webp" alt="">'
-        '<img class="tl2-br" src="assets/logo/branches2.webp" alt=""></span>')
+LOGO = '<span class="tlm" aria-hidden="true"><span class="tantra-mark" data-variant="light" data-motion="sway"></span></span>'
 
 def qr_block():
     q = segno.make(BOOK, error='m')
@@ -95,6 +94,7 @@ def main():
 </div>
 <script type="application/json" id="tl-routes">{routes}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="assets/tantra-mark.js"></script>
 <script>
 {js}
 </script>
