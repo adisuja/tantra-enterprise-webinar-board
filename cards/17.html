@@ -246,6 +246,7 @@ fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'appli
 <li>Whether invisible captcha affects API registrations, whether the confirmation email carries WebinarJam's own unsubscribe link, whether the live room accent can take <code>brand.accent</code>, and whether "3rd party tracking systems" covers the live room.</li>
 </ul></div></details><details class="doc"><summary>2026-12-18-funnel-leakage-report.md</summary><div class="md"><h1>Tantra Enterprise Webinar: 30 funnel leaks, stage by stage (18 Dec 2026)</h1>
 <p>Sources, read only: WebinarJam registrants (webinar 2), funnel D1 <code>tantra-webinar-registrations</code>, CRM tracker and messages, CRM <code>outreach_touches</code>, main app campaign metrics, GA4, the CRM Map and Control panel, and the dashboard snapshot. Counts only.</p>
+<p>Sent to Nelbin and Bhaskar on Slack (group DM, from Adithya) on 18 Dec 2026.</p>
 <p>Status: FIXED (live now), BUILT (live, proof comes with the 24 Dec session), OPEN (needs a decision or an owner).</p>
 <h2>Stage 1: Traffic</h2>
 <table>
@@ -479,9 +480,9 @@ fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'appli
 <tr>
 <td>24</td>
 <td>Attendance count</td>
-<td>"41 live" was 9 real viewers; 30 entries were zero seconds, mostly mail scanners</td>
-<td>WebinarJam time in room</td>
-<td>OPEN: count live only with time in room above zero</td>
+<td>"41 live" was 9 real viewers; 30 entries were zero seconds, mostly mail scanners. The CRM holds time in room only for 10 Dec, so every other session counts room entries</td>
+<td>WebinarJam time in room; CRM deals</td>
+<td>BUILT: zero second entries count apart, and sessions with no time in room are labelled "entries" and flagged. OPEN: sync time in room for every session</td>
 </tr>
 <tr>
 <td>25</td>
@@ -1306,4 +1307,4 @@ Adi</p>
 </li>
 </ol>
 <h2>Result (2026-11-04, after critic round 1)</h2>
-<p>All 12 points pass. <code>node deliverables/17-webinarjam/tests/run.mjs</code> prints "23 tests passed" (2026-11-05, on the decided schedule: Thursday 10:00 Europe/London from 12 November 2026, read from the real funnel-config and checked in the built Worker), including four run against the built <code>dist/worker.js</code> (timezone reaches the CRM post, non-object body 400, Origin rejection 403, web source whitelist) and the <code>minutes_is</code> refusal. The reconcile and bulk command lines ran in dry run on the fixtures. The scan prints 0 failures. Not testable without Adi: live WebinarJam and Turnstile calls, and the real export headers.</p></div></details><details class="doc"><summary>Files for import or upload (5)</summary><ul class="files"><li><a href="cards/files/17-webinarjam/integration/build_worker.mjs" target="_blank" rel="noopener">integration/build_worker.mjs</a></li><li><a href="cards/files/17-webinarjam/integration/columns.json" target="_blank" rel="noopener">integration/columns.json</a></li><li><a href="cards/files/17-webinarjam/integration/import_attendance.mjs" target="_blank" rel="noopener">integration/import_attendance.mjs</a></li><li><a href="cards/files/17-webinarjam/integration/lib.mjs" target="_blank" rel="noopener">integration/lib.mjs</a></li><li><a href="cards/files/17-webinarjam/integration/register.mjs" target="_blank" rel="noopener">integration/register.mjs</a></li></ul></details>
+<p>All 12 points pass. <code>node deliverables/17-webinarjam/tests/run.mjs</code> prints "23 tests passed" (2026-11-05, on the decided schedule: Thursday 10:00 Europe/London from 12 November 2026, read from the real funnel-config and checked in the built Worker), including four run against the built <code>dist/worker.js</code> (timezone reaches the CRM post, non-object body 400, Origin rejection 403, web source whitelist) and the <code>minutes_is</code> refusal. The reconcile and bulk command lines ran in dry run on the fixtures. The scan prints 0 failures. Not testable without Adi: live WebinarJam and Turnstile calls, and the real export headers.</p></div></details><details class="doc"><summary>Files for import or upload (6)</summary><ul class="files"><li><a href="cards/files/17-webinarjam/2026-12-18-team-message.txt" target="_blank" rel="noopener">2026-12-18-team-message.txt</a></li><li><a href="cards/files/17-webinarjam/integration/build_worker.mjs" target="_blank" rel="noopener">integration/build_worker.mjs</a></li><li><a href="cards/files/17-webinarjam/integration/columns.json" target="_blank" rel="noopener">integration/columns.json</a></li><li><a href="cards/files/17-webinarjam/integration/import_attendance.mjs" target="_blank" rel="noopener">integration/import_attendance.mjs</a></li><li><a href="cards/files/17-webinarjam/integration/lib.mjs" target="_blank" rel="noopener">integration/lib.mjs</a></li><li><a href="cards/files/17-webinarjam/integration/register.mjs" target="_blank" rel="noopener">integration/register.mjs</a></li></ul></details>

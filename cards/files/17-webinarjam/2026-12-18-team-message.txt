@@ -1,0 +1,21 @@
+Nelbin, Bhaskar: after the 17 Dec webinar I mapped every place the funnel loses people. 30 leaks, by stage, node and channel, each with its evidence and status. Full report: deliverables/17-webinarjam/2026-12-18-funnel-leakage-report.md (pasted below in this thread).
+
+The biggest ones:
+1. "41 live" was 9 real viewers. 30 entries were zero seconds, mostly mail scanners opening the room link.
+2. 34 of 41 page sign-ups never reached the page with the join link. Fixed: join link first, on-day sign-ups go straight to it.
+3. WebinarJam lists no 24 Dec session, so new sign-ups get no WebinarJam seat yet.
+4. Three "today push" calendar campaigns (about 44,700 people) show active with 0 sent.
+5. The personalised arm never ran; variants exist only in campaign names, so registrations per variant cannot be measured.
+6. LinkedIn: 1,917 requests, 62 replies, but no registration can be tied back (untagged links).
+7. SMS: 31 of 33 undelivered since 3 Dec. CRM email reminders are all drafts.
+8. Form: 2,405 starts, 41 submits (1.7%).
+9. Already registered people were sent back to the form. Fixed: jointantra.com/access/ shows their own link.
+
+Please go through the full report stage by stage, node by node and channel by channel, and reply with two kinds of suggestions:
+A) How we improve the funnel itself: the fix, the owner and the number it should move.
+B) How that fix becomes an automatable front end feature in the Funnels control panel we build next (for example a stalled campaign alert with one click resume, per variant registration tracking with a winner call, tagged links per LinkedIn sender, a "real top of funnel" toggle that drops scanner traffic, a room session check 4 days ahead).
+
+Dashboards to check them against (per minute landing page traffic is new on Analytics and in the kit's Traffic view):
+https://dashboard.jointantra.com/control?webinar=2026-12-17&v=eb45a0a
+https://dashboard.jointantra.com/analytics?v=eb45a0a#traffic
+https://dashboard.jointantra.com/f/fn_4d173d7e3adb4d6db60a?v=eb45a0a#view=traffic
