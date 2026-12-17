@@ -1,4 +1,250 @@
-<details class="doc" open><summary>EVENT_CONFIG.md</summary><div class="md"><h1>WebinarJam Event Configuration Sheet</h1>
+<details class="doc" open><summary>2026-12-17-post-webinar-analysis.md</summary><div class="md"><h1>17 Dec webinar: attendance, funnel leaks and confirmation delays</h1>
+<p>Sources, all read only on 17 Dec 2026, 17:00 to 17:45 UTC: WebinarJam registrants list (webinar 2, schedule 49, per person time in room), the WebinarJam webhooks and form registrations in D1 <code>tantra-webinar-registrations</code>, the CRM tracker (<code>trk_events</code>, 14 to 17 Dec) and messages (<code>messages</code>, 3 to 17 Dec), GA4 property 567385926 (jointantra.com), and the funnel code (<code>46-funnel-domain/worker</code>, <code>13-15a-26-20-pages</code>). Counts only; no personal data here.</p>
+<h2>1. "41 live" was 9 real viewers</h2>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>People</th>
+<th>Time in room</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Our support seats (tantralive1, 5, 6)</td>
+<td>3</td>
+<td>left out of every count</td>
+</tr>
+<tr>
+<td>Watched properly</td>
+<td>9</td>
+<td>6 stayed 30+ min, 2 stayed 15 to 30 min, 1 stayed 2.5 min</td>
+</tr>
+<tr>
+<td>Bounced</td>
+<td>4</td>
+<td>14 to 49 seconds</td>
+</tr>
+<tr>
+<td>Zero seconds</td>
+<td>30</td>
+<td>0:00:00</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>26 of the 30 zero-second entries "entered" in the first 3 minutes, right after the at-start email went out. A zero-second visit with no player session is what corporate mail link scanners leave when they open the live room link. Every one of the 43 is a business address. We can't prove each one, but none of them watched.</li>
+<li>Most people in the room at once: 17 at minute 2, then about 8 from minute 3 to 30, and 4 at the end. That matches the roughly 10 you saw.</li>
+<li>All 9 real viewers registered on 17 Dec itself. On-day registrants are the audience.</li>
+<li>The 34 "left early" webhooks all arrived together at 16:56 UTC, at the room's close. They carry no leave time.</li>
+<li>Dashboards: WebinarJam's attended webhook carries no minutes, so every dashboard counts entries. The fix is to count a live attendee only with time in room above zero (WebinarJam <code>time_live</code>). That needs the WebinarJam API time into the CRM or the dashboard.</li>
+</ul>
+<h2>2. Where registrants leak before they ever see the join link</h2>
+<p>Page order today: <code>/</code> (form) → <code>/thank-you/</code> (video and survey) → <code>/funnelos/</code> (upsell video, 1:30 lock) → <code>/confirmation/</code> (the only page that shows the join button) → <code>/calculator/</code>.</p>
+<p>CRM tracker, 14 to 17 Dec. It counts only visitors who accepted cookies, so real numbers are higher, but the ratios hold.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Visitors</th>
+<th>Of the step before</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Landing page viewed</td>
+<td>10,916</td>
+<td></td>
+</tr>
+<tr>
+<td>Form started</td>
+<td>2,405</td>
+<td>22%</td>
+</tr>
+<tr>
+<td>Form submitted</td>
+<td>41</td>
+<td>1.7% of starters</td>
+</tr>
+<tr>
+<td><code>/thank-you/</code> viewed (video autoplays)</td>
+<td>48</td>
+<td></td>
+</tr>
+<tr>
+<td>Thank-you video 25%, 50%, 75%, 100%</td>
+<td>9, 7, 6, 4</td>
+<td>19%, 15%, 13%, 8% of viewers</td>
+</tr>
+<tr>
+<td><code>/calculator/</code> viewed (the thank-you page's main button)</td>
+<td>38</td>
+<td>79% of thank-you viewers</td>
+</tr>
+<tr>
+<td><code>/funnelos/</code> viewed</td>
+<td>6</td>
+<td>13% of thank-you viewers</td>
+</tr>
+<tr>
+<td>FunnelOS video 25% / 100%</td>
+<td>4 / 0</td>
+<td></td>
+</tr>
+<tr>
+<td><code>/confirmation/</code> viewed (join link)</td>
+<td>7</td>
+<td>15% of thank-you viewers</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>34 of 41 form sign-ups (83%) never reached the page with the join link.</strong> The thank-you page's main button goes to the calculator, and the path to the join link runs through two video pages. The second one hides both buttons for 90 seconds, counted from page load, not from play.</li>
+<li>The FunnelOS lock itself held back few people, because almost nobody got that far. The real block is that the join link sits behind it.</li>
+<li>Show-up of page registrants over the last three sessions: 14 of 88 (16%), and that includes scanner entries.</li>
+<li>Landing and form-start counts are inflated by mail scanners opening invite links (GA4: about 47,000 landing users and 14,867 form starts in the 17 Dec week against 9 GA4 leads). Use form submissions as the real top of the funnel.</li>
+<li>The <code>/confirmation/</code> fallback link (used when the tab lost the join link, for example a new tab) still has explanatory text inside the URL, so it is broken.</li>
+<li>Calendar RSVP registrations (175 for 17 Dec) never see these pages. They get the WebinarJam emails and the CRM WhatsApp only.</li>
+</ul>
+<h2>3. Confirmation delays, submit to message</h2>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Form submit → WebinarJam registration</td>
+<td>Inside the submit, before the page answers (about 3 to 6 s, including WebinarJam's honeypot wait). WebinarJam sends its own confirmation email at that moment; inbox arrival time not measured yet.</td>
+</tr>
+<tr>
+<td>Form submit → CRM deal</td>
+<td>Median 3.7 s, 90% within 5.4 s, worst 140 s (42 claimed rows since 3 Dec)</td>
+</tr>
+<tr>
+<td>Form submit → first WhatsApp, 17 Dec</td>
+<td>12 of 13 got it: 2 within 2 min, 10 within 2 to 13 min (93, 116, 134, 142, 142, 254, 356, 401, 433, 727, 774, 793 s). Median about 5 min.</td>
+</tr>
+<tr>
+<td>Form submit → first WhatsApp, 3 to 15 Dec</td>
+<td>Median 2.3 h (seat confirmation was not firing straight away then)</td>
+</tr>
+<tr>
+<td>SMS</td>
+<td>31 of 33 SMS since 3 Dec undelivered. SMS confirmations do not work.</td>
+</tr>
+<tr>
+<td>CRM email</td>
+<td>None. Every email step in the CRM registered sequence is a draft, so only WebinarJam's emails go out.</td>
+</tr>
+</tbody>
+</table>
+<p>Why WhatsApp takes up to 13 minutes: the "seat confirmed" step waits 1 minute after the Registered stage, runs on a one-minute cron, and waits until the person's WebinarJam join link has reached the CRM. The funnel Worker already holds that link at submit time.</p>
+<h2>4. Fixes, in order of people saved</h2>
+<ol>
+<li><strong>Join link first, on the page.</strong> <code>/thank-you/</code> shows "Join the live webinar" (the personal join link from the submit) above the video, every day. From 2 hours before the start until the end, the form goes straight to a one-screen "You are in: join now" page. No video, no survey, no upsell.</li>
+<li><strong>FunnelOS never stands between a registrant and the link.</strong> "No thanks" is visible at once, and the 1:30 countdown starts on play.</li>
+<li><strong>Fix the <code>/confirmation/</code> fallback URL.</strong></li>
+<li><strong>Send the join link with the intake</strong> (<code>/intake/webinar</code> payload already has it) so the CRM's seat-confirmed WhatsApp fires at +0 min instead of waiting for it. Add an on-day branch: registered within 3 hours of start sends "starts at 16:00 UK, here is your link" at once on WhatsApp and email.</li>
+<li><strong>Turn the CRM email steps live</strong> (they are drafts) so email does not depend on WebinarJam alone.</li>
+<li><strong>SMS:</strong> register the sender for each country (US 10DLC or toll-free, UK Sender ID) or route those people to WhatsApp and email.</li>
+<li><strong>Count real attendees:</strong> time in room above zero, in the CRM and both dashboards.</li>
+<li><strong>Check the late registration:</strong> the Worker registers into WebinarJam's first listed session (<code>dates[0]</code>). Confirm a sign-up made during the live session goes into today's room, not next week's.</li>
+</ol></div></details><details class="doc"><summary>README.md</summary><div class="md"><h1>Item 17: WebinarJam Event Setup and Integrations</h1>
+<h2>What Is Here</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EVENT_CONFIG.md</code></td>
+<td>The event, field by field in WebinarJam's wizard order: email decision, <code>timezone_id</code>, offers at 20:00, 35:00 and 44:00 (from item 21), polls, chat rules, replay</td>
+</tr>
+<tr>
+<td><code>RUN_CHECKLIST.md</code></td>
+<td>What to do each week, T minus 7 days to T plus 1 day, including the WebinarJam to CRM reconcile</td>
+</tr>
+<tr>
+<td><code>research/SOP4_NOTES.md</code></td>
+<td>The SOP #4 recording step by step, and what this funnel adopts, changes or drops</td>
+</tr>
+<tr>
+<td><code>integration/register.mjs</code></td>
+<td>The register Worker: registration page to WebinarJam <code>/register</code> (personal link), then <code>webinar.registered</code> with <code>join_url</code> to the CRM. Checks Origin, a Turnstile token, the source and field lengths. Command-line modes: <code>--bulk</code> (calendar Yes and Maybe RSVPs) and <code>--reconcile</code> (WebinarJam <code>/registrants</code> vs a CRM Webinar tab export)</td>
+</tr>
+<tr>
+<td><code>integration/import_attendance.mjs</code>, <code>columns.json</code></td>
+<td>WebinarJam registrants export to <code>webinar.attended</code> and <code>webinar.no_show</code> events. Headers, <code>entered_is</code> and <code>minutes_is</code> are set in <code>columns.json</code></td>
+</tr>
+<tr>
+<td><code>integration/build_worker.mjs</code>, <code>dist/worker.js</code></td>
+<td>The single file pasted into Cloudflare. Rebuild after <code>funnel-config.json</code> changes: <code>node deliverables/17-webinarjam/integration/build_worker.mjs</code></td>
+</tr>
+<tr>
+<td><code>tests/run.mjs</code>, <code>tests/fixtures/</code></td>
+<td>23 tests on fake example.com data, no network, including the built Worker: <code>node deliverables/17-webinarjam/tests/run.mjs</code></td>
+</tr>
+</tbody>
+</table>
+<p>Secrets live only in the Worker's environment: <code>WEBINARJAM_API_KEY</code>, <code>CRM_SHARED_SECRET</code>, <code>TURNSTILE_SECRET_KEY</code>. The command line is a dry run unless <code>--live</code>; the Worker dry-runs with <code>DRY_RUN=1</code>, and only then also accepts the review site's Origin.</p>
+<h2>Adi's Steps</h2>
+<ol>
+<li><strong>Check the plan.</strong> Sign in at https://app.webinarjam.com/ . Click the profile icon (top right), tab <strong>Billing</strong>. The plan must be <strong>Basic or higher</strong>: Starter stops sessions at 1 hour and the $1 trial has no API. If it is not, upgrade there. Next: step 2 becomes possible.</li>
+<li><strong>Apply for the API.</strong> Same profile window, tab <strong>API</strong>. App URL: our registration page, <code>https://</code> + <code>domains.funnel_domain</code> + <code>/</code>. Description, paste: <code>A serverless function on our own registration page registers each person who submits the form to one session of our weekly webinar, so they receive their unique join link.</code> Toggle <strong>subscribes users to your webinars</strong>: On. How contacts are collected, paste: <code>People fill in our registration form and agree to receive the webinar and its follow-up; people who accept our calendar invitation (Yes or Maybe) are registered for that session.</code> Click <strong>Apply</strong>. Approval takes up to two business days; meanwhile do steps 3 and 5.</li>
+<li><strong>Create the event.</strong> https://app.webinarjam.com/webinars , <strong>+ Add webinar</strong>, <strong>Full configuration</strong>, <strong>Schedule for later</strong>, then every step in <code>EVENT_CONFIG.md</code>. Also: profile icon, <strong>Settings</strong>, switch <strong>Session Recording</strong> on; and <strong>Integrations</strong>, <strong>DKIM settings</strong>, add the domain of <code>integrations.webinarjam_sender_email</code> and add the DNS records it shows. At <strong>Finish</strong>, click <strong>Save</strong>.</li>
+<li><strong>Send me the webinar ID.</strong> https://app.webinarjam.com/webinars , click <strong>Advanced</strong> above the new webinar, <strong>API custom integration</strong>. Copy the <strong>Webinar ID</strong> (a number, not secret) into this chat; it goes into <code>integrations.webinarjam_webinar_id</code> and I rebuild <code>dist/worker.js</code>. Leave the API key on that screen for step 5.</li>
+<li><strong>Turnstile, the Worker, its secrets and a rate limit.</strong> All at https://dash.cloudflare.com/ in the account that holds the funnel domain's zone.
+   - <strong>Turnstile</strong>, <strong>Add widget</strong>: name <code>Tantra webinar registration</code>, <strong>Hostname</strong> <code>domains.funnel_domain</code>, mode <strong>Managed</strong>, <strong>Create</strong>. Paste the <strong>Site Key</strong> into this chat (it is public; it goes into the page). Keep the <strong>Secret Key</strong> for the next bullet.
+   - <strong>Workers &amp; Pages</strong>, <strong>Create</strong>, <strong>Create Worker</strong>, name <code>tantra-webinar-register</code>, <strong>Deploy</strong>, <strong>Edit code</strong>, replace everything with <code>deliverables/17-webinarjam/dist/worker.js</code>, <strong>Deploy</strong>.
+   - The Worker's <strong>Settings</strong>, <strong>Variables and Secrets</strong>, <strong>Add</strong> three times, type <strong>Secret</strong> each time: <code>WEBINARJAM_API_KEY</code> = the API key from step 4's screen; <code>CRM_SHARED_SECRET</code> = <code>SHARED_SECRET</code> from the CRM's Apps Script, <strong>Project Settings</strong>, <strong>Script Properties</strong> (item 23); <code>TURNSTILE_SECRET_KEY</code> = the Turnstile Secret Key. <strong>Deploy</strong>.
+   - The Worker's <strong>Settings</strong>, <strong>Domains &amp; Routes</strong>, <strong>Add</strong>, <strong>Custom domain</strong>: <code>register.</code> + <code>domains.funnel_domain</code>. Paste that address into this chat: it is <code>integrations.register_worker_url</code>.
+   - The funnel domain's zone, <strong>Security</strong>, <strong>WAF</strong>, <strong>Rate limiting rules</strong>, <strong>Create rule</strong>: name <code>register worker</code>; if <strong>Hostname</strong> equals <code>register.</code> + the funnel domain <strong>and</strong> <strong>Request Method</strong> equals <code>POST</code>; counting by <strong>IP</strong>; more than <strong>5 requests per 10 seconds</strong>; action <strong>Block</strong> for <strong>10 seconds</strong> (the Free plan's fixed period; on a paid plan use 10 requests per minute, block 10 minutes). <strong>Deploy</strong>. Confirm in the Cloudflare dashboard which periods your plan offers; rate-limit rules do not apply to a <code>workers.dev</code> address, which is why the custom domain comes first.</li>
+<li><strong>Test one registration.</strong> Once the page posts to the Worker, open our registration page and register with your own email from a normal browser. Pass when all four happen: the thank-you page opens; an email "Your Join Link for ..." arrives from WebinarJam and the link opens the room; <strong>Registrants</strong> (https://app.webinarjam.com/ , <strong>Registrants</strong>, pick the webinar and session, <strong>Go</strong>) shows you; the CRM Webinar tab has your row for that date with the <code>join_url</code> in the Events tab. Then delete yourself from <strong>Registrants</strong> if you want a clean count.</li>
+</ol>
+<h2>For the Lead</h2>
+<ol>
+<li><strong>funnel-config.json:</strong> add <code>integrations.turnstile_site_key</code> (<code>FILL_TURNSTILE_SITE_KEY</code>). <code>register_worker_url</code>, <code>webinarjam_webinar_id</code>, <code>webinarjam_sender_email</code> and <code>moderator_name</code> are already there.</li>
+<li><strong>Item 13, the exact snippet.</strong> The page must post to the Worker, never to the CRM. In the registration form, just above the submit button:</li>
+</ol>
+<pre><code class="language-html">&lt;div class=&quot;cf-turnstile&quot; data-sitekey=&quot;{{integrations.turnstile_site_key}}&quot; data-action=&quot;register&quot;&gt;&lt;/div&gt;
+&lt;script src=&quot;https://challenges.cloudflare.com/turnstile/v0/api.js&quot; async defer&gt;&lt;/script&gt;
+</code></pre>
+<p>In <code>site.js</code>, replace the stub <code>setTimeout(...)</code> inside the submit handler with:</p>
+<pre><code class="language-js">var tokenEl = form.querySelector('[name=&quot;cf-turnstile-response&quot;]');
+var token = tokenEl ? tokenEl.value : '';
+if (!token) { btn.disabled = false; btn.textContent = 'Save my seat'; serverErr.hidden = false; return; }
+body.turnstile_token = token;
+body.data.timezone = body.data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  .then(function (r) { return r.json(); })
+  .then(function (j) {
+    if (!j.ok) throw new Error(j.error || 'failed');
+    try { sessionStorage.setItem('tantra_first_name', body.data.first_name); } catch (e) {}
+    location.href = j.redirect || F.thank_you_path;
+  })
+  .catch(function () {
+    if (window.turnstile) window.turnstile.reset();
+    btn.disabled = false; btn.textContent = 'Save my seat'; serverErr.hidden = false;
+  });
+</code></pre>
+<p><code>F.register_worker_url</code> is <code>integrations.register_worker_url</code>. The Worker answers <code>{"ok":true,"redirect":"&lt;funnel domain&gt;/thank-you/"}</code>, or 400 (bad body), 403 (Origin or captcha), 502 (neither WebinarJam nor the CRM saved the person).
+3. <strong>Item 21:</strong> WebinarJam keeps poll results per session only and cannot report offer clicks per person, so <code>webinar.poll_answered</code> and <code>webinar.cta_clicked</code> need chat or a form. <strong>Item 18-19:</strong> keep the offer links' <code>utm_content</code> on <code>booking.created</code>. <strong>Item 22:</strong> the attendance import its TRACKS.md calls "item 27's script" is <code>integration/import_attendance.mjs</code>. <strong>Item 1:</strong> WebinarJam titles stop at 70 characters; the third-ranked title is 74.
+4. <strong>Item 23:</strong> its sheet menu has its own WebinarJam import, which reads a two-part time like <code>05:30</code> as minutes:seconds. This importer refuses two-part values until <code>minutes_is</code> is set. Once the first real export settles it, set both the same way.</p>
+<h2>Unconfirmed (check in the WebinarJam dashboard)</h2>
+<ul>
+<li>The export's exact column headers (matched by aliases in <code>columns.json</code>; after the first real export put the real headers first).</li>
+<li>Whether "Time in live room" ever comes as two parts (<code>05:30</code>): if so, set <code>minutes_is</code> in <code>columns.json</code> to <code>hms</code> or <code>ms</code>. Until then the import stops on such a value rather than guess.</li>
+<li>Whether "Time to enter live room" is a time of day or time after the start (<code>entered_is</code>).</li>
+<li>The <code>/registrants</code> reply shape for paging (the help article shows it only as an image); the reconcile reads <code>registrants</code>, <code>registrants.data</code> or <code>data</code>, and stops at <code>last_page</code>.</li>
+<li>That <code>timezone_id</code> is accepted for non-Texas Central and Mountain registrants (step 6 from a Central time zone browser shows it).</li>
+<li>Whether invisible captcha affects API registrations, whether the confirmation email carries WebinarJam's own unsubscribe link, whether the live room accent can take <code>brand.accent</code>, and whether "3rd party tracking systems" covers the live room.</li>
+</ul></div></details><details class="doc"><summary>EVENT_CONFIG.md</summary><div class="md"><h1>WebinarJam Event Configuration Sheet</h1>
 <p>One WebinarJam webinar runs every week of this funnel. Fill it once, field by field, in WebinarJam's own order. Values written as <code>key.path</code> come from <code>deliverables/_shared/funnel-config.json</code>: type the current value from there. "Confirm in the WebinarJam dashboard" marks anything no source could settle. Source tags are listed at the end: <strong>[SOP]</strong> frames from the SOP #4 recording, <strong>[CMP]</strong> the platform comparison, <strong>[H]</strong> a help-centre article.</p>
 <h2>Before You Start: Plan and API Access</h2>
 <table>
@@ -457,98 +703,6 @@
 <li>[SOP] <code>~/Downloads/SOP #4 - Webinar Planning &amp; Preparation.mp4</code>, frames at the times shown; notes in <code>research/SOP4_NOTES.md</code>.</li>
 <li>[CMP] <code>context/from-workshop-project/17-webinarjam/WEBINAR_PLATFORM_COMPARISON_2026_10_26.md</code> (pricing and plan limits checked 2026-10-27).</li>
 <li>[H nnnnnnnn] <code>https://support.webinarjam.com/en/articles/nnnnnnnn</code>, fetched 2026-11-04: 15369977 configurations and event types, 15369981 presenter and moderator roles, 15369982 scheduling, 15369988 notifications, 15369990 shortcodes, 15369991 sender details, 15369992 DKIM, 15369997 automation rules, 15369999 sales tracking, 15370001 external confirmation page, 15370002 replays, 15370007 product offers, 15370008 polls, 15370012 registrants and export, 15370016 embed, 15370019 surveys, 15370020 auto-subscription, 15370025 double opt-in, 15370032 Control Panel, 15370036 replay download, 15370037 session logs, 15370047 edit a schedule, 15370049 UTM, 15370143 API application, 15370144 API connection, 15370150 <code>/webinar</code>, 15370151 <code>/register</code>, 15370152 <code>/registrants</code>.</li>
-</ul></div></details><details class="doc"><summary>README.md</summary><div class="md"><h1>Item 17: WebinarJam Event Setup and Integrations</h1>
-<h2>What Is Here</h2>
-<table>
-<thead>
-<tr>
-<th>File</th>
-<th>What it is</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>EVENT_CONFIG.md</code></td>
-<td>The event, field by field in WebinarJam's wizard order: email decision, <code>timezone_id</code>, offers at 20:00, 35:00 and 44:00 (from item 21), polls, chat rules, replay</td>
-</tr>
-<tr>
-<td><code>RUN_CHECKLIST.md</code></td>
-<td>What to do each week, T minus 7 days to T plus 1 day, including the WebinarJam to CRM reconcile</td>
-</tr>
-<tr>
-<td><code>research/SOP4_NOTES.md</code></td>
-<td>The SOP #4 recording step by step, and what this funnel adopts, changes or drops</td>
-</tr>
-<tr>
-<td><code>integration/register.mjs</code></td>
-<td>The register Worker: registration page to WebinarJam <code>/register</code> (personal link), then <code>webinar.registered</code> with <code>join_url</code> to the CRM. Checks Origin, a Turnstile token, the source and field lengths. Command-line modes: <code>--bulk</code> (calendar Yes and Maybe RSVPs) and <code>--reconcile</code> (WebinarJam <code>/registrants</code> vs a CRM Webinar tab export)</td>
-</tr>
-<tr>
-<td><code>integration/import_attendance.mjs</code>, <code>columns.json</code></td>
-<td>WebinarJam registrants export to <code>webinar.attended</code> and <code>webinar.no_show</code> events. Headers, <code>entered_is</code> and <code>minutes_is</code> are set in <code>columns.json</code></td>
-</tr>
-<tr>
-<td><code>integration/build_worker.mjs</code>, <code>dist/worker.js</code></td>
-<td>The single file pasted into Cloudflare. Rebuild after <code>funnel-config.json</code> changes: <code>node deliverables/17-webinarjam/integration/build_worker.mjs</code></td>
-</tr>
-<tr>
-<td><code>tests/run.mjs</code>, <code>tests/fixtures/</code></td>
-<td>23 tests on fake example.com data, no network, including the built Worker: <code>node deliverables/17-webinarjam/tests/run.mjs</code></td>
-</tr>
-</tbody>
-</table>
-<p>Secrets live only in the Worker's environment: <code>WEBINARJAM_API_KEY</code>, <code>CRM_SHARED_SECRET</code>, <code>TURNSTILE_SECRET_KEY</code>. The command line is a dry run unless <code>--live</code>; the Worker dry-runs with <code>DRY_RUN=1</code>, and only then also accepts the review site's Origin.</p>
-<h2>Adi's Steps</h2>
-<ol>
-<li><strong>Check the plan.</strong> Sign in at https://app.webinarjam.com/ . Click the profile icon (top right), tab <strong>Billing</strong>. The plan must be <strong>Basic or higher</strong>: Starter stops sessions at 1 hour and the $1 trial has no API. If it is not, upgrade there. Next: step 2 becomes possible.</li>
-<li><strong>Apply for the API.</strong> Same profile window, tab <strong>API</strong>. App URL: our registration page, <code>https://</code> + <code>domains.funnel_domain</code> + <code>/</code>. Description, paste: <code>A serverless function on our own registration page registers each person who submits the form to one session of our weekly webinar, so they receive their unique join link.</code> Toggle <strong>subscribes users to your webinars</strong>: On. How contacts are collected, paste: <code>People fill in our registration form and agree to receive the webinar and its follow-up; people who accept our calendar invitation (Yes or Maybe) are registered for that session.</code> Click <strong>Apply</strong>. Approval takes up to two business days; meanwhile do steps 3 and 5.</li>
-<li><strong>Create the event.</strong> https://app.webinarjam.com/webinars , <strong>+ Add webinar</strong>, <strong>Full configuration</strong>, <strong>Schedule for later</strong>, then every step in <code>EVENT_CONFIG.md</code>. Also: profile icon, <strong>Settings</strong>, switch <strong>Session Recording</strong> on; and <strong>Integrations</strong>, <strong>DKIM settings</strong>, add the domain of <code>integrations.webinarjam_sender_email</code> and add the DNS records it shows. At <strong>Finish</strong>, click <strong>Save</strong>.</li>
-<li><strong>Send me the webinar ID.</strong> https://app.webinarjam.com/webinars , click <strong>Advanced</strong> above the new webinar, <strong>API custom integration</strong>. Copy the <strong>Webinar ID</strong> (a number, not secret) into this chat; it goes into <code>integrations.webinarjam_webinar_id</code> and I rebuild <code>dist/worker.js</code>. Leave the API key on that screen for step 5.</li>
-<li><strong>Turnstile, the Worker, its secrets and a rate limit.</strong> All at https://dash.cloudflare.com/ in the account that holds the funnel domain's zone.
-   - <strong>Turnstile</strong>, <strong>Add widget</strong>: name <code>Tantra webinar registration</code>, <strong>Hostname</strong> <code>domains.funnel_domain</code>, mode <strong>Managed</strong>, <strong>Create</strong>. Paste the <strong>Site Key</strong> into this chat (it is public; it goes into the page). Keep the <strong>Secret Key</strong> for the next bullet.
-   - <strong>Workers &amp; Pages</strong>, <strong>Create</strong>, <strong>Create Worker</strong>, name <code>tantra-webinar-register</code>, <strong>Deploy</strong>, <strong>Edit code</strong>, replace everything with <code>deliverables/17-webinarjam/dist/worker.js</code>, <strong>Deploy</strong>.
-   - The Worker's <strong>Settings</strong>, <strong>Variables and Secrets</strong>, <strong>Add</strong> three times, type <strong>Secret</strong> each time: <code>WEBINARJAM_API_KEY</code> = the API key from step 4's screen; <code>CRM_SHARED_SECRET</code> = <code>SHARED_SECRET</code> from the CRM's Apps Script, <strong>Project Settings</strong>, <strong>Script Properties</strong> (item 23); <code>TURNSTILE_SECRET_KEY</code> = the Turnstile Secret Key. <strong>Deploy</strong>.
-   - The Worker's <strong>Settings</strong>, <strong>Domains &amp; Routes</strong>, <strong>Add</strong>, <strong>Custom domain</strong>: <code>register.</code> + <code>domains.funnel_domain</code>. Paste that address into this chat: it is <code>integrations.register_worker_url</code>.
-   - The funnel domain's zone, <strong>Security</strong>, <strong>WAF</strong>, <strong>Rate limiting rules</strong>, <strong>Create rule</strong>: name <code>register worker</code>; if <strong>Hostname</strong> equals <code>register.</code> + the funnel domain <strong>and</strong> <strong>Request Method</strong> equals <code>POST</code>; counting by <strong>IP</strong>; more than <strong>5 requests per 10 seconds</strong>; action <strong>Block</strong> for <strong>10 seconds</strong> (the Free plan's fixed period; on a paid plan use 10 requests per minute, block 10 minutes). <strong>Deploy</strong>. Confirm in the Cloudflare dashboard which periods your plan offers; rate-limit rules do not apply to a <code>workers.dev</code> address, which is why the custom domain comes first.</li>
-<li><strong>Test one registration.</strong> Once the page posts to the Worker, open our registration page and register with your own email from a normal browser. Pass when all four happen: the thank-you page opens; an email "Your Join Link for ..." arrives from WebinarJam and the link opens the room; <strong>Registrants</strong> (https://app.webinarjam.com/ , <strong>Registrants</strong>, pick the webinar and session, <strong>Go</strong>) shows you; the CRM Webinar tab has your row for that date with the <code>join_url</code> in the Events tab. Then delete yourself from <strong>Registrants</strong> if you want a clean count.</li>
-</ol>
-<h2>For the Lead</h2>
-<ol>
-<li><strong>funnel-config.json:</strong> add <code>integrations.turnstile_site_key</code> (<code>FILL_TURNSTILE_SITE_KEY</code>). <code>register_worker_url</code>, <code>webinarjam_webinar_id</code>, <code>webinarjam_sender_email</code> and <code>moderator_name</code> are already there.</li>
-<li><strong>Item 13, the exact snippet.</strong> The page must post to the Worker, never to the CRM. In the registration form, just above the submit button:</li>
-</ol>
-<pre><code class="language-html">&lt;div class=&quot;cf-turnstile&quot; data-sitekey=&quot;{{integrations.turnstile_site_key}}&quot; data-action=&quot;register&quot;&gt;&lt;/div&gt;
-&lt;script src=&quot;https://challenges.cloudflare.com/turnstile/v0/api.js&quot; async defer&gt;&lt;/script&gt;
-</code></pre>
-<p>In <code>site.js</code>, replace the stub <code>setTimeout(...)</code> inside the submit handler with:</p>
-<pre><code class="language-js">var tokenEl = form.querySelector('[name=&quot;cf-turnstile-response&quot;]');
-var token = tokenEl ? tokenEl.value : '';
-if (!token) { btn.disabled = false; btn.textContent = 'Save my seat'; serverErr.hidden = false; return; }
-body.turnstile_token = token;
-body.data.timezone = body.data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  .then(function (r) { return r.json(); })
-  .then(function (j) {
-    if (!j.ok) throw new Error(j.error || 'failed');
-    try { sessionStorage.setItem('tantra_first_name', body.data.first_name); } catch (e) {}
-    location.href = j.redirect || F.thank_you_path;
-  })
-  .catch(function () {
-    if (window.turnstile) window.turnstile.reset();
-    btn.disabled = false; btn.textContent = 'Save my seat'; serverErr.hidden = false;
-  });
-</code></pre>
-<p><code>F.register_worker_url</code> is <code>integrations.register_worker_url</code>. The Worker answers <code>{"ok":true,"redirect":"&lt;funnel domain&gt;/thank-you/"}</code>, or 400 (bad body), 403 (Origin or captcha), 502 (neither WebinarJam nor the CRM saved the person).
-3. <strong>Item 21:</strong> WebinarJam keeps poll results per session only and cannot report offer clicks per person, so <code>webinar.poll_answered</code> and <code>webinar.cta_clicked</code> need chat or a form. <strong>Item 18-19:</strong> keep the offer links' <code>utm_content</code> on <code>booking.created</code>. <strong>Item 22:</strong> the attendance import its TRACKS.md calls "item 27's script" is <code>integration/import_attendance.mjs</code>. <strong>Item 1:</strong> WebinarJam titles stop at 70 characters; the third-ranked title is 74.
-4. <strong>Item 23:</strong> its sheet menu has its own WebinarJam import, which reads a two-part time like <code>05:30</code> as minutes:seconds. This importer refuses two-part values until <code>minutes_is</code> is set. Once the first real export settles it, set both the same way.</p>
-<h2>Unconfirmed (check in the WebinarJam dashboard)</h2>
-<ul>
-<li>The export's exact column headers (matched by aliases in <code>columns.json</code>; after the first real export put the real headers first).</li>
-<li>Whether "Time in live room" ever comes as two parts (<code>05:30</code>): if so, set <code>minutes_is</code> in <code>columns.json</code> to <code>hms</code> or <code>ms</code>. Until then the import stops on such a value rather than guess.</li>
-<li>Whether "Time to enter live room" is a time of day or time after the start (<code>entered_is</code>).</li>
-<li>The <code>/registrants</code> reply shape for paging (the help article shows it only as an image); the reconcile reads <code>registrants</code>, <code>registrants.data</code> or <code>data</code>, and stops at <code>last_page</code>.</li>
-<li>That <code>timezone_id</code> is accepted for non-Texas Central and Mountain registrants (step 6 from a Central time zone browser shows it).</li>
-<li>Whether invisible captcha affects API registrations, whether the confirmation email carries WebinarJam's own unsubscribe link, whether the live room accent can take <code>brand.accent</code>, and whether "3rd party tracking systems" covers the live room.</li>
 </ul></div></details><details class="doc"><summary>LIVE_EMAILS_2026-11-10.md</summary><div class="md"><h1>WebinarJam: the 7 live emails (copied 10 Nov 2026)</h1>
 <p>These were copied from the WebinarJam event "Tantra Enterprise Weekly" (Thursday 12 November 2026, 11:00 AM UK), under Edit, then Notifications. They go into the funnel map (card 39).</p>
 <ul>

@@ -61,7 +61,7 @@
     const body = tab === 'last' ? last(P) : tab === 'score' ? score(P) : tab === 'setup' ? setup(P) : targets(P);
     const todo = P.ready.filter(x => !x.ok).length;
     return `<section class="pp${open ? '' : ' shut'}" id="cpplan" aria-label="Plan the next webinar">
-      <header class="pp-hd" data-pfold="1"><div><span class="pp-k">Plan the next webinar</span><h2>${esc(P.next_label)}, 11:00 UK <small>${left} day${left === 1 ? '' : 's'} left · ${full(P.next_reg)} registered so far · goal ${full(P.sums.calls)} calls booked</small></h2></div><button type="button" class="cp-btn" aria-expanded="${open}">${open ? 'Fold' : 'Open the plan'}</button></header>
+      <header class="pp-hd" data-pfold="1"><div><span class="pp-k">Plan the next webinar</span><h2>${esc(P.next_label)}, ${esc(P.next_time || '11:00 UK')} <small>${left} day${left === 1 ? '' : 's'} left · ${full(P.next_reg)} registered so far · goal ${full(P.sums.calls)} calls booked</small></h2></div><button type="button" class="cp-btn" aria-expanded="${open}">${open ? 'Fold' : 'Open the plan'}</button></header>
       ${open ? `<nav class="pp-tabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" data-pt="${k}" class="${k === tab ? 'on' : ''}" aria-selected="${k === tab}">${esc(l)}${k === 'setup' && todo ? ` <i>${todo}</i>` : ''}</button>`).join('')}</nav><div class="pp-body">${body}</div>` : ''}
     </section>`;
   }

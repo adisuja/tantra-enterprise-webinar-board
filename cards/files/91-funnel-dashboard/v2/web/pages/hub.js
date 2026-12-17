@@ -140,7 +140,7 @@ function funnelDrawer(f) {
   $('#ff').addEventListener('submit', async e => { e.preventDefault(); const F = new FormData(e.target); const t = F.get('template');
     const cfg = { ...c, currency: F.get('currency'), home_market: F.get('home'), min_real_payment: +F.get('minsale') || 0, maturity_days: +F.get('maturity') || 21,
       campaign_match: F.get('match') || '', link_campaigns: String(F.get('links') || '').split(',').map(x => x.trim()).filter(Boolean), booking_match: String(F.get('bookings') || '').split(',').map(x => x.trim()).filter(Boolean),
-      schedule: { first: F.get('first') || null, time: F.get('time') || '11:00', tz: F.get('tz') || 'UTC', every_days: +F.get('every') || 0, duration_min: s.duration_min || 60 },
+      schedule: { ...s, first: F.get('first') || null, time: F.get('time') || '11:00', tz: F.get('tz') || 'UTC', every_days: +F.get('every') || 0, duration_min: s.duration_min || 60 },
       unit: { singular: TPL[t].unit[0], plural: TPL[t].unit[1], prefix: TPL[t].unit[2] } };
     try { const r = await api('/api/funnels', { method: 'POST', body: { id: f.id, brand_id: H.brand.id, name: F.get('name'), template: t, config: cfg } }); toast('Saved. Building the dashboard…'); location.href = '/f/' + q(r.id); } catch (err) { toast(err.message, true); } });
 }
