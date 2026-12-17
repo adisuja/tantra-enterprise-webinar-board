@@ -170,7 +170,7 @@
   }
 
   // ---------------------------------------------------------------- path: condensed stages, click to open (call with Immanual, 5 Dec 2026)
-  const STAGE_LOGO = { 1: 'target', 2: 'form', 3: 'seq', 4: 'zoom', 5: 'money', 6: 'loop' };
+  const STAGE_LOGO = { 1: 'target', 2: 'form', 3: 'seq', 4: 'webinarjam', 5: 'money', 6: 'loop' };
   function keyOf(n) {
     const p = CP.plan || {}, T = CP.c.T4 || {}, A = CP.c.T || {}, by = id => CP.tiles.find(t => t.id === id), win = CP.ONE() ? 'this webinar' : `last ${CP.c.N4} webinars`;
     const pr = id => { const x = by(id), q = x && progressOf(x); return q ? { label: q.label, a: q.actual, t: q.target, kind: q.kind } : null; };

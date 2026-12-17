@@ -73,7 +73,7 @@ function drawerStage(k){ const list=ws(), T=totalsOf(list);
   h+=`<h4 class="lbl">Which webinars</h4>${rowsOf(list.map(w=>({k:`W${w.n} · ${dfmt(w.date)}`,v:s.get(w)||0,t:(nn(s.get(w))?(s.money?gbp(s.get(w)):f0(s.get(w))):'\u2014')+(s.com&&!w.mature?'*':''),w:w.n})),{gold:s.money})}`;
   if(k==='registrations'){ const parts=REG_METHODS.map(([kk,l])=>({k:l,v:sum(list,w=>w.m[kk].v)})); h+=`<h4 class="lbl">Where they came from</h4>${rowsOf(parts,{})}<div class="states">${stateOf('Website / LinkedIn / paid','Not tracked')}</div>`;
     const E=campaignsFor(list); h+=`<h4 class="lbl">Which campaigns</h4>${E.length?rowsOf(E.map(c=>({k:`${esc(c.name)}`,v:c.sent,t:f0(c.sent)+' sent',w:c.mapped_webinar})),{}):'<div class="states">'+stateOf('Campaigns','None attributed')+'</div>'}`; }
-  if(k==='outreach') h+=`<h4 class="lbl">How they were contacted</h4>${rowsOf([{k:'Calendar invitations',v:sum(list,w=>w.m.calendar.v)},{k:'Cold email as well',v:sum(list,w=>w.m.cold_email.v)}],{})}`;
+  if(k==='outreach') h+=`<h4 class="lbl">How they were contacted</h4>${rowsOf([{k:'Calendar invitations',v:sum(list,w=>w.m.calendar.v)},{k:'LinkedIn requests',v:sum(list,w=>w.m.linkedin_outreach?w.m.linkedin_outreach.v:null)},{k:'Cold email as well',v:sum(list,w=>w.m.cold_email.v)}],{})}`;
   if(k==='attended') h+=`<h4 class="lbl">Registered but did not attend</h4><p class="sub"><b>${f0(T.noshow)}</b> people. Live and replay viewers overlap, so they are never added.</p>`;
   const dn=downstream(s,list); if(dn.length) h+=`<h4 class="lbl">${k==='registrations'?'What those registrations led to':'What happened next'}</h4>${rowsOf(dn,{gold:true})}`;
   if(s.money) h+=`<p class="sub" style="margin-top:14px"><button class="link" data-prov="revenue">Revenue provenance →</button></p>`;

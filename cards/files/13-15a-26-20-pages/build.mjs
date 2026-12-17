@@ -18,6 +18,7 @@ import * as dd from './src/pages/due-diligence.mjs';
 import * as privacy from './src/pages/privacy-policy.mjs';
 import * as plans from './src/pages/plans.mjs';
 import * as revopsOs from './src/pages/revops-os.mjs';
+import * as joinDay from './src/pages/join.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => (process.argv.includes(k) ? path.resolve(process.argv[process.argv.indexOf(k) + 1]) : d);
@@ -36,7 +37,7 @@ fs.cpSync(path.join(here, 'src', 'assets'), path.join(out, 'assets'), { recursiv
 // Giveaway resources (jointantra.com/resources/...), static files kept outside src so they do not change the asset hash.
 fs.cpSync(path.join(here, 'resources'), path.join(out, 'resources'), { recursive: true });
 
-const pages = [registration, registrationB, thankYou, vip, confirmation, calculator, recording, ...dd.pages, privacy, ...plans.pages, ...revopsOs.pages];
+const pages = [registration, registrationB, thankYou, joinDay, vip, confirmation, calculator, recording, ...dd.pages, privacy, ...plans.pages, ...revopsOs.pages];
 let ics = null;
 for (const page of pages) {
   const ctx = makeCtx(cfg, page.route);
@@ -50,6 +51,10 @@ for (const page of pages) {
     // LIVE mode only when both the Worker URL and the Turnstile site key are filled; otherwise the review stub.
     live: ctx.known('integrations.register_worker_url') && ctx.known('integrations.turnstile_site_key'),
     thank_you_path: `${ctx.rel}thank-you/`,
+    // Webinar day (17 Dec 2026): from 2 hours before the start to the end, the form goes to /join/ (personal link first).
+    join_path: `${ctx.rel}join/`,
+    session_start: ctx.event ? ctx.event.start.toISOString() : null,
+    session_end: ctx.event ? ctx.event.end.toISOString() : null,
     cal_namespace: ctx.known('booking.embed_namespace') ? ctx.get('booking.embed_namespace') : null,
     // The thank-you flow after registration: survey (/thank-you/), the Tantra RevOps OS upsell (/funnelos/), confirmation (/confirmation/), plan (/calculator/).
     flow: { vip_path: `${ctx.rel}funnelos/`, confirmed_path: `${ctx.rel}confirmation/`, calculator_path: `${ctx.rel}calculator/`, vip_checkout_url: ctx.known('offer.vip_checkout_url') ? ctx.get('offer.vip_checkout_url') : null },
