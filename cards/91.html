@@ -256,7 +256,176 @@ Slice 3: call funnel template (outreach to booked call to won) and custom stage 
 <li>LinkedIn post numbers fill in once the engine's batch 4 posts are published.</li>
 <li>Some connectors were written without a live account to test against (field names noted in each file); they read defensively and show unknown values as unavailable, never 0.</li>
 <li>Cloudflare Zaraz and Web Analytics still inject trackers on usetantra.com; the page's nonce policy blocks them. Switching them off for this hostname is a dashboard setting.</li>
-</ul></div></details><details class="doc"><summary>v2/ARCHITECTURE_V2.md</summary><div class="md"><h1>Funnel dashboard v2: architecture</h1>
+</ul></div></details><details class="doc"><summary>PRD_2026_12_18_DASHBOARD_DEPTH.md</summary><div class="md"><h1>PRD draft: funnel dashboard depth (kit, Control Panel, Analytics)</h1>
+<p>Status: DRAFT for Adithya's review, 18 Dec 2026. Method: gstack /spec phases (why, scope, technical evidence, draft). Nothing below is built yet except where marked SHIPPED.</p>
+<h2>1. Why</h2>
+<ul>
+<li><strong>Who:</strong> Adithya (decides what to fix after each webinar), Nelbin and Bhaskar (run the funnel and outreach), and later every client funnel built on the same template.</li>
+<li><strong>What happens now (verified 17 Dec, live model <code>fn_4d173d7e3adb4d6db60a</code>, completeness 64.7%):</strong> 16 of 49 per-webinar kit metrics are MISSING for all 6 webinars and 6 more read 0 or a placeholder. Segments, Q&amp;A, cold email, conversion and revenue split are empty. About half of these gaps have data already sitting in our own stores (CRM deals, survey answers, /control) that never reaches the kit.</li>
+<li><strong>What it should be:</strong> after any session, one screen answers "where did we lose people, at which step, on which channel and which variant, and what is it costing us", with each number traceable to its source and no figure that contradicts another.</li>
+<li><strong>Why now:</strong> 17 Dec showed "41 live" for 9 real viewers and a held session as "next"; decisions are being made on wrong numbers.</li>
+<li><strong>Done when:</strong> the acceptance criteria in section 6 pass on the 24 Dec session.</li>
+</ul>
+<h2>2. Gap inventory (from the 17 Dec audit)</h2>
+<table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Kit today</th>
+<th>Source we already have</th>
+<th>Tier</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Real attendance</td>
+<td>Counts entries (scanners included)</td>
+<td>CRM per-person minutes; zero-minute entries now counted apart (SHIPPED 18 Dec)</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td>Traffic per minute, every landing page</td>
+<td>None</td>
+<td>Cloudflare edge and page tracking, stored per minute (SHIPPED 18 Dec, new Traffic view)</td>
+<td>Critical</td>
+</tr>
+<tr>
+<td>LinkedIn outreach</td>
+<td>MISSING</td>
+<td>outreach_touches, per session window (SHIPPED 18 Dec)</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Cold email per webinar</td>
+<td>0</td>
+<td>CRM email sequences: 5 campaigns, 3,974 enrolled, 872 sent, 62 replies</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Invite variants and registrations per variant</td>
+<td>Names only</td>
+<td>Campaign names decoded (SHIPPED); registrations per variant need tagged links</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Segments (seniority, size, revenue, market)</td>
+<td>Empty</td>
+<td>77 survey answers with 28 fields and fit tier; WebinarJam country on 605 registrations</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Applications</td>
+<td>Blank</td>
+<td>Survey fit tier, club application booking type, CRM tag</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Warm vs cold, new vs returning</td>
+<td>MISSING</td>
+<td>/control bySource (warm 1,575, cold 602); person keys across sessions</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Calls depth (booked, cancelled, no-show)</td>
+<td>Calls only</td>
+<td>bookings 29 rows (18 cancelled), deal stages</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Revenue split, renewals, LTV</td>
+<td>$0 per webinar</td>
+<td>Payments 12 rows (Dodo, Razorpay), Tantra Pro monthly renewals</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Watch time and drop-off minute</td>
+<td>"Not recorded"</td>
+<td>CRM minutes for attendees; WebinarJam per-person time</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Costs and ROI</td>
+<td>Messaging only</td>
+<td>Tool, domain, data and people costs not entered anywhere</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Q&amp;A and questions intel</td>
+<td>Empty</td>
+<td>No source (WebinarJam webhook carries none)</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>Content reach</td>
+<td>Not rendered</td>
+<td>127 posts, 456,900 impressions in extras.content</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>Daily history and sparklines</td>
+<td>5 numbers a day</td>
+<td>Nothing else stored over time</td>
+<td>Critical (storage)</td>
+</tr>
+<tr>
+<td>Frozen past sessions</td>
+<td>Recomputed every build</td>
+<td>None</td>
+<td>High (storage)</td>
+</tr>
+<tr>
+<td>Reconciliation</td>
+<td>8 false "Sources differ" rows</td>
+<td>Feed <code>conversion</code> and <code>dashboard</code> keys</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Upcoming webinar</td>
+<td>STALE and FAILED_REFRESH</td>
+<td><code>backend_status.stages</code> lacks <code>auto_next_webinar</code></td>
+<td>High (bug)</td>
+</tr>
+<tr>
+<td>Revenue disagreement</td>
+<td>Kit $465.93 vs /control $99.86</td>
+<td>Needs one definition</td>
+<td>Critical (bug)</td>
+</tr>
+</tbody>
+</table>
+<h2>3. Scope</h2>
+<p>In: the kit, /control and /analytics for the Tantra Enterprise Webinar; their storage (dashboard D1) and connectors.
+Out: CRM code (read only, Usetantra repos), WebinarJam settings (vendor account), new paid tools.
+Smallest valuable cut: storage history plus the four Critical rows, then High rows in order.</p>
+<h2>4. Proposed design</h2>
+<ul>
+<li><strong>Storage:</strong> <code>model_history</code> (one frozen model per funnel per session, written 72 hours after a session ends), <code>daily_metrics</code> (date, metric, dimension, value: registrations, RSVPs, invites, sends, calls, pipeline, costs per channel and variant), <code>traffic_minutes</code> (SHIPPED). Snapshots stay for speed; history is append only.</li>
+<li><strong>Connectors:</strong> pass survey answers, bookings with status times, deal stage changes, attendee minutes and sequence stats into the bundle; fill <code>segments</code>, <code>conversion</code>, <code>email_campaigns</code>, <code>upcoming_override</code>.</li>
+<li><strong>One definition per number:</strong> a metric registry (name, formula, source, owner) used by all three interfaces, so revenue, attendance and calls cannot differ between them. The data check strip (SHIPPED) runs over the registry.</li>
+<li><strong>Front end:</strong> every number opens its source rows (counts only for staff); per-session compare; per-channel and per-variant funnels; a minute-level session replay of traffic and room attendance on one time axis.</li>
+</ul>
+<h2>5. Dependency order</h2>
+<pre><code>Storage history ─┬─&gt; Metric registry ──&gt; Revenue and attendance definitions ──&gt; Reconciliation clean
+                 └─&gt; Daily metrics ──&gt; Sparklines, trends, per-variant funnels
+Connector feeds (survey, bookings, minutes, sequences) ──&gt; Segments, calls depth, watch time, cold email
+</code></pre>
+<h2>6. Acceptance criteria (draft)</h2>
+<ol>
+<li>The 24 Dec session shows live viewers only with time in room above zero; zero-minute entries show as a separate count.</li>
+<li>Kit, /control and /analytics show the same revenue, registrations, attendance and calls for every session (difference 0).</li>
+<li>Every per-webinar kit metric is LIVE or explicitly "no source yet"; MISSING drops from 16 to at most 3 (Q&amp;A, public replay, presenter).</li>
+<li>A past session's numbers are frozen 72 hours after it ends and never change without a dated correction note.</li>
+<li>Visits per minute for every landing page are available for every session since 11 Dec, stacked and combined.</li>
+<li>The data check strip shows 0 failures after each build, or names each failure.</li>
+</ol>
+<h2>7. Questions for Adithya (brainstorm)</h2>
+<ol>
+<li>"RAPU": I could not find it in any skill, memory or project note. Which method do you mean, so I apply it as you intend?</li>
+<li>Who reads the kit first after a session: you alone, or Nelbin and Bhaskar too? (It decides whether staff only person rows can show.)</li>
+<li>Revenue per webinar: first touch (the first session a buyer registered for) or last touch (the last session they attended)?</li>
+<li>Should past sessions freeze 72 hours after they end, or at a fixed weekly cut?</li>
+<li>Which three numbers must be on the first screen?</li>
+</ol></div></details><details class="doc"><summary>v2/ARCHITECTURE_V2.md</summary><div class="md"><h1>Funnel dashboard v2: architecture</h1>
 <p>Goal: the dashboard kit's design and model (the page at dashboard.fintechcirclepro.com), running on Cloudflare at dashboard.jointantra.com, for many brands, many funnels per brand, and any mix of software a client uses.</p>
 <h2>Layers</h2>
 <pre><code> Providers (read only)          Connectors                 Dataset store            Assembler                 Kit model             Page
