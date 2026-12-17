@@ -244,7 +244,309 @@ fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'appli
 <li>The <code>/registrants</code> reply shape for paging (the help article shows it only as an image); the reconcile reads <code>registrants</code>, <code>registrants.data</code> or <code>data</code>, and stops at <code>last_page</code>.</li>
 <li>That <code>timezone_id</code> is accepted for non-Texas Central and Mountain registrants (step 6 from a Central time zone browser shows it).</li>
 <li>Whether invisible captcha affects API registrations, whether the confirmation email carries WebinarJam's own unsubscribe link, whether the live room accent can take <code>brand.accent</code>, and whether "3rd party tracking systems" covers the live room.</li>
-</ul></div></details><details class="doc"><summary>EVENT_CONFIG.md</summary><div class="md"><h1>WebinarJam Event Configuration Sheet</h1>
+</ul></div></details><details class="doc"><summary>2026-12-18-funnel-leakage-report.md</summary><div class="md"><h1>Tantra Enterprise Webinar: 30 funnel leaks, stage by stage (18 Dec 2026)</h1>
+<p>Sources, read only: WebinarJam registrants (webinar 2), funnel D1 <code>tantra-webinar-registrations</code>, CRM tracker and messages, CRM <code>outreach_touches</code>, main app campaign metrics, GA4, the CRM Map and Control panel, and the dashboard snapshot. Counts only.</p>
+<p>Status: FIXED (live now), BUILT (live, proof comes with the 24 Dec session), OPEN (needs a decision or an owner).</p>
+<h2>Stage 1: Traffic</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Node and channel</th>
+<th>Leak</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Calendar invites, cold</td>
+<td>Most planned waves never went out for 17 Dec</td>
+<td>Only US1 to US4 (about 40,000 invites) and 70 of A1 D1 P1 sent; US5 to US12 paused or cancelled</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Calendar invites, "today push"</td>
+<td>Three campaigns show "active, sending now" with 0 sent, and nothing alerts</td>
+<td>A1 31,326 people, A2 6,710, A3 6,725: all 0 sent</td>
+<td>Dashboard now marks them "On but stalled" (BUILT); root cause OPEN</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Calendar invites, personalised arm (C)</td>
+<td>The personalised test never ran</td>
+<td>Paused until the personalised lines were written; they never were</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Invite variations</td>
+<td>Variants live only in campaign names, so registrations per variant cannot be measured</td>
+<td>CRM <code>outreach_versions</code> and <code>outreach_version_registrations</code> are empty in every workspace</td>
+<td>Dashboard decodes the names (BUILT); per variant registration tracking OPEN</td>
+</tr>
+<tr>
+<td>5</td>
+<td>LinkedIn outreach</td>
+<td>Registrations from LinkedIn cannot be attributed</td>
+<td>1,917 requests sent, 62 replies, 2,045 queued (Adithya 446, Bhaskar 522, Ben 564, Aquila 385); DM links carry no tags and LinkedIn records have no email</td>
+<td>Requests now per session in every dashboard (BUILT); tagged links per sender OPEN</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Landing page, all cold channels</td>
+<td>Mail scanners inflate the top of the funnel, so rates look far worse or better than they are</td>
+<td>GA4: about 47,000 landing users and 14,867 form starts in the 17 Dec week against 9 GA4 leads</td>
+<td>OPEN: report form submissions as the real top</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Cold email senders</td>
+<td>Sender subdomains on sellwithtantra.com sit on the Spamhaus DBL</td>
+<td>Dashboard domain check</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Cold email box (CRM Control panel)</td>
+<td>Cold email is not wired as a channel</td>
+<td>CRM: "Not wired yet: buy the sending domains, DNS, order the inboxes and 6 more"</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Mailboxes</td>
+<td>8 of 244 mailboxes running</td>
+<td>CRM Map</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>10</td>
+<td>CRM Control panel, Calendar Invites box</td>
+<td>Shows 0 invites and 0 RSVP yes while showing 1,250 registrations from GA4</td>
+<td>CRM Control panel metrics</td>
+<td>OPEN: CRM metric sources</td>
+</tr>
+</tbody>
+</table>
+<h2>Stage 2: Landing and registration</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Node and channel</th>
+<th>Leak</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>11</td>
+<td>Registration form</td>
+<td>1.7% of form starters submit</td>
+<td>2,405 starts, 41 submits (14 to 17 Dec, cookie consenting visitors)</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Registration form, phone field</td>
+<td>Phone is required (WebinarJam's form needs it); likely friction</td>
+<td>Hypothesis: test without phone needs a WebinarJam form change</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Warm traffic</td>
+<td>Already registered people were sent to the landing page and had to register again</td>
+<td>Reported by Adithya</td>
+<td>FIXED: jointantra.com/access/ gives their own link; known visitors see a bar to it</td>
+</tr>
+<tr>
+<td>14</td>
+<td>WebinarJam room</td>
+<td>No 24 Dec session listed, so sign-ups since 17 Dec get no WebinarJam seat</td>
+<td>WebinarJam form: <code>registrationDates: []</code></td>
+<td>OPEN: Adithya adds the 24 Dec 11:00 New York session</td>
+</tr>
+<tr>
+<td>15</td>
+<td>On-day sign-ups</td>
+<td>7 of 13 sign-ups on 17 Dec got no join link at submit</td>
+<td>D1: every sign-up after 16:00 UTC had a thank-you URL but no link</td>
+<td>FIXED: link re-read every 15 minutes and sent on</td>
+</tr>
+</tbody>
+</table>
+<h2>Stage 3: After registration</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Node and channel</th>
+<th>Leak</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>16</td>
+<td>Thank-you to join link</td>
+<td>34 of 41 sign-ups (83%) never reached the page with the join link</td>
+<td>CRM tracker, 14 to 17 Dec</td>
+<td>BUILT: join link first on /thank-you/, on-day sign-ups go straight to /join/</td>
+</tr>
+<tr>
+<td>17</td>
+<td>Thank-you video</td>
+<td>19% reach 25%, 8% finish</td>
+<td>48 viewers: 9, 7, 6, 4 at 25, 50, 75, 100%</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>18</td>
+<td>FunnelOS upsell</td>
+<td>6 of 48 viewed, 0 finished the video</td>
+<td>CRM tracker</td>
+<td>BUILT: "No thanks" visible at once, timer starts on play</td>
+</tr>
+<tr>
+<td>19</td>
+<td>/confirmation/ fallback link</td>
+<td>The fallback join URL carried text inside it and broke</td>
+<td>Page source</td>
+<td>FIXED</td>
+</tr>
+</tbody>
+</table>
+<h2>Stage 4: Nurture</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Node and channel</th>
+<th>Leak</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>20</td>
+<td>WhatsApp seat confirmation</td>
+<td>Median about 5 minutes, worst 13 minutes after submit</td>
+<td>12 of 13 sends on 17 Dec</td>
+<td>OPEN: CRM step waits 1 minute plus cron; join link already sent at intake</td>
+</tr>
+<tr>
+<td>21</td>
+<td>SMS</td>
+<td>31 of 33 SMS since 3 Dec undelivered</td>
+<td>CRM messages</td>
+<td>OPEN: US 10DLC or toll-free, UK Sender ID, or route to WhatsApp and email</td>
+</tr>
+<tr>
+<td>22</td>
+<td>CRM email reminders</td>
+<td>Every email step in the registered sequence is a draft</td>
+<td>CRM sequence</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>23</td>
+<td>Calendar RSVP registrants</td>
+<td>175 for 17 Dec never see a page; only WebinarJam emails and WhatsApp</td>
+<td>D1 and CRM</td>
+<td>Partly FIXED: /access/ link can go in their messages</td>
+</tr>
+</tbody>
+</table>
+<h2>Stage 5: Live session</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Node and channel</th>
+<th>Leak</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>24</td>
+<td>Attendance count</td>
+<td>"41 live" was 9 real viewers; 30 entries were zero seconds, mostly mail scanners</td>
+<td>WebinarJam time in room</td>
+<td>OPEN: count live only with time in room above zero</td>
+</tr>
+<tr>
+<td>25</td>
+<td>Show-up</td>
+<td>2.3% on 10 Dec (9 of 388), 2.8% on 3 Dec (21 of 746); page registrants 14 of 88 over three sessions</td>
+<td>CRM deals</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>26</td>
+<td>In-session retention</td>
+<td>17 in the room at minute 2, about 8 from minute 3 to 30, 4 at the end</td>
+<td>WebinarJam per person minutes</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>27</td>
+<td>Late registration</td>
+<td>The Worker registers into WebinarJam's first listed session; a sign-up during the session may land in next week's room</td>
+<td>Code review</td>
+<td>OPEN: test during the 24 Dec session</td>
+</tr>
+</tbody>
+</table>
+<h2>Stage 6: Conversion and data</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Node and channel</th>
+<th>Leak</th>
+<th>Evidence</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>28</td>
+<td>Calls booked</td>
+<td>2 calls from 9 live viewers on 10 Dec, 0 on 3 Dec</td>
+<td>Per session table</td>
+<td>OPEN</td>
+</tr>
+<tr>
+<td>29</td>
+<td>Dashboards</td>
+<td>The held 17 Dec session showed as "next" with "Upcoming" in every cell</td>
+<td>CRM room feed still flags 17 Dec as next</td>
+<td>FIXED: session clock plus data checks on every node, failures shown in red</td>
+</tr>
+<tr>
+<td>30</td>
+<td>Next webinar planner</td>
+<td>"Room ready" check cannot pass while WebinarJam lists no later session</td>
+<td>Same as 14</td>
+<td>OPEN</td>
+</tr>
+</tbody>
+</table>
+<h2>What to review and suggest</h2>
+<p>For every stage, node and channel above:</p>
+<ol>
+<li>How we improve the funnel itself: the fix, the owner and the number it should move.</li>
+<li>How the same fix becomes an automatable front end feature in the Funnels control panel we build next. Examples to react to: a "stalled campaign" alert with one click resume (leaks 1 to 3), per variant registration tracking with a winner call (4), tagged links per LinkedIn sender (5), a "real top of funnel" toggle that drops scanner traffic (6, 24), a room session check that warns 4 days ahead (14, 30), a returning visitor access link built into every funnel (13, 23), and a data check strip on every board (29).</li>
+</ol></div></details><details class="doc"><summary>EVENT_CONFIG.md</summary><div class="md"><h1>WebinarJam Event Configuration Sheet</h1>
 <p>One WebinarJam webinar runs every week of this funnel. Fill it once, field by field, in WebinarJam's own order. Values written as <code>key.path</code> come from <code>deliverables/_shared/funnel-config.json</code>: type the current value from there. "Confirm in the WebinarJam dashboard" marks anything no source could settle. Source tags are listed at the end: <strong>[SOP]</strong> frames from the SOP #4 recording, <strong>[CMP]</strong> the platform comparison, <strong>[H]</strong> a help-centre article.</p>
 <h2>Before You Start: Plan and API Access</h2>
 <table>

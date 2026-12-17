@@ -1,15 +1,15 @@
 /* ===================== chrome: dock · bar · drawers · palette · motion ===================== */
-const VIEWFN = {overview:vOverview,webinars:vWebinars,acquisition:vAcquisition,audience:vAudience,engagement:vEngagement,commercial:vCommercial,intelligence:vIntelligence,next:vNext};
-const VIEW_L = {overview:'Overview',webinars:'Webinars',acquisition:'Acquisition',audience:'Audience',engagement:'Engagement',commercial:'Commercial',intelligence:'Insights',next:'Next webinar'};
-const VIEW_Q = {overview:'The big picture',webinars:'Compare every webinar',acquisition:'Where did people come from?',audience:'Who joined?',engagement:'What did they do?',commercial:'What did it earn?',intelligence:'What needs attention?',next:'What are we doing for the next one?'};
-const VIEW_S = {overview:'Overview',webinars:'Webinars',acquisition:'Sources',audience:'Audience',engagement:'Engage',commercial:'Revenue',intelligence:'Insights',next:'Next'};
+const VIEWFN = {overview:vOverview,webinars:vWebinars,acquisition:vAcquisition,traffic:vTraffic,audience:vAudience,engagement:vEngagement,commercial:vCommercial,intelligence:vIntelligence,next:vNext};
+const VIEW_L = {overview:'Overview',webinars:'Webinars',acquisition:'Acquisition',traffic:'Traffic',audience:'Audience',engagement:'Engagement',commercial:'Commercial',intelligence:'Insights',next:'Next webinar'};
+const VIEW_Q = {overview:'The big picture',webinars:'Compare every webinar',acquisition:'Where did people come from?',traffic:'Visits per minute, every landing page',audience:'Who joined?',engagement:'What did they do?',commercial:'What did it earn?',intelligence:'What needs attention?',next:'What are we doing for the next one?'};
+const VIEW_S = {overview:'Overview',webinars:'Webinars',acquisition:'Sources',traffic:'Traffic',audience:'Audience',engagement:'Engage',commercial:'Revenue',intelligence:'Insights',next:'Next'};
 const VIEW_G = {overview:'Start here',webinars:'Past webinars',intelligence:'Decide'};
 const WTAB_Q = {overview:'This webinar at a glance',acquisition:'Where its people came from',audience:'Who joined it',engagement:'What they did',commercial:'What it earned',content:'What was said and sent',timeline:'What happened, when'};
-const VIEW_D = ['overview','next','webinars','acquisition','audience','engagement','commercial','intelligence'];
+const VIEW_D = ['overview','next','webinars','acquisition','traffic','audience','engagement','commercial','intelligence'];
 const FILTERED = ['overview','webinars','acquisition','audience','engagement','commercial'];
 const I = {
   overview:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6"/>', webinars:'<circle cx="7" cy="15.5" r="3"/><circle cx="14" cy="9" r="4.4"/><circle cx="19" cy="16.5" r="2"/>',
-  acquisition:'<path d="M5 19L19 5"/><path d="M10 5h9v9"/>', audience:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  acquisition:'<path d="M5 19L19 5"/><path d="M10 5h9v9"/>', traffic:'<path d="M4 20V12"/><path d="M9 20V6"/><path d="M14 20v-9"/><path d="M19 20V9"/>', audience:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   engagement:'<path d="M12 3l8 9-8 9-8-9z"/><path d="M12 8.5l3.5 3.5-3.5 3.5L8.5 12z"/>', commercial:'<path d="M16.5 6.5A4 4 0 0 0 8.5 8v3.2H6.5m2 0V16c0 1.4-.9 2.4-2 3h12m-10-7.8h6"/>',
   intelligence:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/>',
   next:'<path d="M4 12h15"/><path d="M13 6l6 6-6 6"/>', data:'<path d="M12 3l7 3v5.2c0 4.6-3 7.6-7 9.8-4-2.2-7-5.2-7-9.8V6z"/><path d="M9 12l2.2 2.2L15.5 10"/>',
@@ -200,6 +200,7 @@ function afterRender(fl,o){
   if(!S.noanim&&!o.dive&&Object.keys(fl).length){ $$('[data-flip]').forEach(e=>{ const a=fl[e.dataset.flip]; if(!a) return; const b=e.getBoundingClientRect(); if(!b.width||!a.width) return;
       const dx=a.left-b.left, dy=a.top-b.top, sx=a.width/b.width, sy=a.height/b.height; if(Math.abs(dx)+Math.abs(dy)<1&&Math.abs(sx-1)<.01&&Math.abs(sy-1)<.01) return;
       try{ e.animate([{transformOrigin:'0 0',transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`},{transformOrigin:'0 0',transform:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'}); }catch(x){} }); }
+  { const tm=document.querySelector('#canvas [data-tm-mount]'); if(tm&&window.TrafficMinutes&&!tm.dataset.on){ tm.dataset.on='1'; window.TrafficMinutes.mount(tm); } }
   const snap=$('#snap'); if(snap&&innerWidth<=760){ snap.onscroll=()=>{ const i=Math.round(snap.scrollLeft/snap.clientWidth); if(i!==S.pane){ S.pane=i; $$('#pager button').forEach((b,n)=>b.classList.toggle('on',n===i)); } }; snap.scrollLeft=S.pane*snap.clientWidth; }
 }
 

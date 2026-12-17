@@ -113,6 +113,11 @@ function sourceMap(list){
   const lab=[['Registered',T.reg,'registrations'],['Attended',T.att,'attended'],['Booked a call',T.calls,'calls'],['Customers',T.cust,'customers']];
   lab.forEach(([l,v,k],i)=>{ const x=cols[i]; s+=`<g class="nd" data-stage="${k}" tabindex="0" role="button" aria-label="${l}: ${f0(v)}"><rect class="hit" x="${x-40}" y="${c0-Hreg/2-10}" width="100" height="${Hreg+90}"/><rect class="bar" x="${x}" y="${c0-tt(v)/2}" width="8" height="${tt(v)}" rx="2"/><text class="n" x="${x+4}" y="${c0+Hreg/2+22}" text-anchor="middle">${l}</text><text class="v" x="${x+4}" y="${c0+Hreg/2+50}" text-anchor="middle">${compact(v)}</text></g>`; });
   return `<svg class="flow" viewBox="0 0 ${W} ${H}" width="100%" role="group" aria-label="Where registrations came from, and what happened next">${s}</svg>`; }
+// Traffic (18 Dec 2026): visits per minute on every landing page, stacked by page or combined, read live from /api/traffic/minutes.
+function vTraffic(){
+  return `${rise(0,`<div class="h2" style="margin-top:6px">Visits per minute, every landing page</div><p class="sub" style="margin-top:8px">Each bar is one minute. By page stacks every landing page in its own colour; Combined adds them into one bar. The shaded band is the live session. Pick a session day, the last 2 hours, 24 hours or 7 days.</p>`)}
+   ${rise(1,`<div style="margin-top:22px" data-tm-mount></div>`)}`;
+}
 function vAcquisition(){ const list=ws(); if(!list.length) return emptyScope(); const E=campaignsFor(list), T=totalsOf(list);
   const cal=sum(list,w=>w.m.calendar.v), cold=sum(list,w=>w.m.cold_email.v), li=sum(list,w=>w.m.linkedin_outreach?w.m.linkedin_outreach.v:null);
   return `${rise(0,`<div class="h2" style="margin-top:6px">Where did people come from?</div><p class="sub" style="margin-top:8px">Sign-ups by the method recorded at registration, then what those people went on to do. Channels the data cannot see are shown as such, not guessed.</p>`)}

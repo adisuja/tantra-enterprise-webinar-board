@@ -19,6 +19,7 @@ import * as privacy from './src/pages/privacy-policy.mjs';
 import * as plans from './src/pages/plans.mjs';
 import * as revopsOs from './src/pages/revops-os.mjs';
 import * as joinDay from './src/pages/join.mjs';
+import * as access from './src/pages/access.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (k, d) => (process.argv.includes(k) ? path.resolve(process.argv[process.argv.indexOf(k) + 1]) : d);
@@ -37,7 +38,7 @@ fs.cpSync(path.join(here, 'src', 'assets'), path.join(out, 'assets'), { recursiv
 // Giveaway resources (jointantra.com/resources/...), static files kept outside src so they do not change the asset hash.
 fs.cpSync(path.join(here, 'resources'), path.join(out, 'resources'), { recursive: true });
 
-const pages = [registration, registrationB, thankYou, joinDay, vip, confirmation, calculator, recording, ...dd.pages, privacy, ...plans.pages, ...revopsOs.pages];
+const pages = [registration, registrationB, thankYou, joinDay, access, vip, confirmation, calculator, recording, ...dd.pages, privacy, ...plans.pages, ...revopsOs.pages];
 let ics = null;
 for (const page of pages) {
   const ctx = makeCtx(cfg, page.route);
@@ -53,6 +54,7 @@ for (const page of pages) {
     thank_you_path: `${ctx.rel}thank-you/`,
     // Webinar day (17 Dec 2026): from 2 hours before the start to the end, the form goes to /join/ (personal link first).
     join_path: `${ctx.rel}join/`,
+    access_path: `${ctx.rel}access/`,
     session_start: ctx.event ? ctx.event.start.toISOString() : null,
     session_end: ctx.event ? ctx.event.end.toISOString() : null,
     cal_namespace: ctx.known('booking.embed_namespace') ? ctx.get('booking.embed_namespace') : null,
