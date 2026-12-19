@@ -214,6 +214,25 @@
       <div class="cp-scroll"><table class="cp-tbl"><thead><tr><th>Session</th><th>Waves</th><th>Invites</th><th>Yes or maybe</th><th>Answer rate</th><th>Registered</th><th>Calendar RSVP</th><th>Page</th><th>Direct</th><th>Other</th><th>Live</th><th>Replay</th><th>Missed</th><th>Show-up live</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }
 
+  // ---------------------------------------------------------------- 4b. registration form: bot check and thank-you links (19 Dec 2026)
+  const BOT_WHY = { blocked: 'Blocked by an ad blocker or company network', timeout: 'Too slow to load', error: 'Failed to load in the browser', not_ticked: 'Not ticked before sending',
+    failed: 'Cloudflare said it failed', verify_error: 'Cloudflare could not be reached to verify', missing: 'No check sent with the form' };
+  const TY_CTA = [['thank_you_join', 'Personal join link'], ['thank_you_calendar_google', 'Add to Google Calendar'], ['thank_you_calendar_apple', 'Add to Apple Calendar'],
+    ['thank_you_calendar_outlook', 'Add to Outlook'], ['thank_you_whatsapp', 'WhatsApp group'], ['thank_you_community', 'Community']];
+  const dd2 = d => d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+  const kvRows = rows => rows.map(([k, v, sub]) => `<tr${sub ? ' class="in"' : ''}><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+  function formHtml(m) {
+    const F = m.form; if (!F) return '';
+    const rs = Object.entries(F.reasons || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const main = kvRows([['Sign-ups', n(F.total)], ['Passed', n(F.passed)], ['Saved without the check', n(F.unverified)], ...rs.map(([k, v]) => [BOT_WHY[k] || k, n(v), 1]),
+      ['Held for review', n(F.held)], ...(F.held ? [['Filled the hidden field (honeypot)', n(F.held_honeypot), 1], ['Too many from one network in 10 minutes', n(F.held_rate), 1], ['Sent from outside our pages', n(F.held_origin), 1], ['Too many unverified in 10 minutes overall', n(F.held_flood), 1], ['Phone already used by 2 unverified sign-ups today', n(F.held_phone), 1]].filter(r => r[1] !== '0' && r[1] !== 0) : []), ['Before the check was logged (before 19 Dec)', n(F.not_logged)]]);
+    const C = F.clicks, clicks = C ? `<table class="cp-tbl"><thead><tr><th>Thank-you page link</th><th>Clicks</th></tr></thead><tbody>${kvRows(TY_CTA.map(([k, l]) => [l, n(C[k])]))}</tbody></table><p class="mu fn">Clicks since ${esc(dd2(F.clicks_since))}, counted by Tantra tracking for visitors who accepted cookies.</p>` : '<p class="mu fn">The thank-you page clicks could not be read on this build.</p>';
+    const S = (F.sessions || []).filter(x => x.total);
+    const ses = !ONE() && S.length ? `<div class="cp-scroll"><table class="cp-tbl"><thead><tr><th>Session</th><th>Sign-ups</th><th>Passed</th><th>Saved without the check</th><th>Held for review</th><th>Before the check was logged</th><th>Join link clicks</th></tr></thead><tbody>${S.map(x => `<tr><td>${esc(x.label)}</td><td><b>${n(x.total)}</b></td><td>${n(x.passed)}</td><td>${n(x.unverified)}</td><td>${n(x.held)}</td><td>${n(x.not_logged)}</td><td>${x.clicks ? n(x.clicks.thank_you_join) : '·'}</td></tr>`).join('')}</tbody></table></div>` : '';
+    return `<section class="cp-sec" id="form"><div class="sh"><h3>Bot check on the registration form</h3><p>Since 19 Dec every sign-up is saved, even when the bot check is blocked. Held sign-ups are saved but not sent to WebinarJam or the CRM until a person releases them.</p></div>
+      <div class="cp-scroll"><table class="cp-tbl"><thead><tr><th>Bot check${ONE() ? ', ' + esc(WL()) + ' webinar' : ''}</th><th>Sign-ups</th></tr></thead><tbody>${main}</tbody></table></div>${ses}${clicks}</section>`;
+  }
+
   // ---------------------------------------------------------------- 5. KPI tree
   function kpiHtml(m) {
     const k = m.kpi; const cur = m.totals.currency;
@@ -292,11 +311,11 @@
         <h1>One <em>AI RevOps</em> Engine</h1><p>${esc(m.funnel.name)}: every source, sender, link, landing page and sequence, from the first invite to the 52 week nurture, with every KPI. Green is connected and working. Red is still to do. Click any step for the detail.</p>
         <div class="cp-sum"><span class="cp-pill">${ls.filter(l => l.active).length} of ${ls.length} flows carrying traffic</span><span class="cp-pill ok"><i></i>${okSteps} flow steps done</span><span class="cp-pill no"><i></i>${stepsAll.length - okSteps} remaining</span><span class="cp-pill">${m.kpi ? m.kpi.terms : 0} KPIs tracked</span></div>
         <div class="cp-legend"><span class="g"><b></b>Done</span><span class="r"><b></b>Remaining</span><span><span class="gd g-cold"></span>Cold</span><span><span class="gd g-warm"></span>Warm</span><span><span class="gd g-other"></span>No source</span></div></section>
-      <nav class="cp-jump" aria-label="Jump to">${[['traffic', 'Traffic per minute'], ['engine', 'Targeting and campaigns'], ['senders', 'Senders and domains'], ['funnel', 'End to end'], ['sources', 'Sources'], ['flows', 'Flows'], ['sessions', 'Sessions'], ['kpis', 'All KPIs'], ['reminders', 'Reminders'], ['map', 'Connection map']].map(([id, t]) => `<a href="#${id}">${t}</a>`).join('')}</nav>
+      <nav class="cp-jump" aria-label="Jump to">${[['traffic', 'Traffic per minute'], ['engine', 'Targeting and campaigns'], ['senders', 'Senders and domains'], ['funnel', 'End to end'], ['sources', 'Sources'], ['flows', 'Flows'], ['sessions', 'Sessions'], ['form', 'Bot check'], ['kpis', 'All KPIs'], ['reminders', 'Reminders'], ['map', 'Connection map']].map(([id, t]) => `<a href="#${id}">${t}</a>`).join('')}</nav>
       <div class="cp-sec" id="traffic"><h3>Traffic per minute, every landing page</h3><p>Each bar is one minute (or the bar size you pick). By page stacks every landing page; Combined adds them into one bar. Hover a bar for the split.</p><div data-tm-mount></div></div>
       ${ONE() ? `<div class="cp-scope"><b>${esc(WL())} webinar</b><span>Every number below is for this webinar only: the invites sent for it, the people registered for it and what they did at it. Calls and purchases count at the webinar the person attended (or their latest). People re-invited to a later session also count there, so the webinars added together come to more than the people counted once in All webinars. Senders, the CRM's 64 KPI terms and the connection map cover all webinars.</span><a href="?webinar=all" data-w="all">Show all webinars</a></div>` : ''}
       ${alerts ? `<div class="cp-alerts">${alerts}</div>` : ''}
-      ${engineHtml(m)}${sendersHtml(m)}${funnelHtml(m)}${sourcesHtml(m)}${flowsHtml(m)}${sessionsHtml(m)}${m.kpi ? kpiHtml(m) : ''}${matrixHtml(m)}${mapHtml(m)}
+      ${engineHtml(m)}${sendersHtml(m)}${funnelHtml(m)}${sourcesHtml(m)}${flowsHtml(m)}${sessionsHtml(m)}${formHtml(m)}${m.kpi ? kpiHtml(m) : ''}${matrixHtml(m)}${mapHtml(m)}
       <p class="cp-foot">Built ${esc(new Date(M.built_at).toLocaleString('en-GB', { timeZone: 'Europe/London', dateStyle: 'medium', timeStyle: 'short' }))} UK time in ${(M.took_ms / 1000).toFixed(1)} s from the CRM, the main app campaigns and the registration pages. Rebuilt every hour.${m.sources && m.sources.errors && m.sources.errors.length ? ' Not read this time: ' + esc(m.sources.errors.join('; ')) + '.' : ''}</p>`;
     { const tm = document.querySelector('#app [data-tm-mount]'); if (tm && window.TrafficMinutes) window.TrafficMinutes.mount(tm, { session: ONE() ? M.webinar : null }); }
     requestAnimationFrame(draw);

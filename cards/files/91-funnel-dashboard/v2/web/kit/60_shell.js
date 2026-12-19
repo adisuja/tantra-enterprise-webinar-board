@@ -132,9 +132,16 @@ function tdFunnelHtml(F){
   const pg=k=>r=>r.pages&&r.pages[k]!=null?n(r.pages[k]):NT, snd=r=>{ if(!r.sends) return NT; const s=r.sends; return f0((s.email||0)+(s.whatsapp||0)+(s.sms||0)+(s.linkedin||0))+`<small class="tdf-s">${[['email','email'],['whatsapp','WhatsApp'],['sms','SMS']].filter(([k])=>s[k]).map(([k,l])=>f0(s[k])+' '+l).join(', ')}</small>`; };
   const att=r=>nn(r.attended)?f0(r.attended)+(r.replay?`<small class="tdf-s">${f0(r.live)} live, ${f0(r.replay)} replay</small>`:''):(r.upcoming?'<span class="na">after the session</span>':NT);
   const after=f=>r=>r.upcoming?'<span class="na">after the session</span>':f(r);
+  /* bot check (19 Dec 2026): passed, then what was saved without it, held, and older sign-ups the check did not log */
+  const BOTW={blocked:'blocked',timeout:'too slow',error:'failed to load',not_ticked:'not ticked',failed:'failed',verify_error:'not verified',missing:'not sent'};
+  const bot=b=>{ if(!b) return NT; if(!b.total) return '0'; if(b.not_logged===b.total) return f0(b.total)+'<small class="tdf-s">before the check was logged</small>';
+    const why=Object.entries(b.reasons||{}).filter(([,v])=>v).sort((x,y)=>y[1]-x[1]).map(([k,v])=>f0(v)+' '+(BOTW[k]||k)).join(', ');
+    const parts=[b.unverified?f0(b.unverified)+' saved without the check'+(why?' ('+why+')':''):'',b.held?f0(b.held)+' held for review':'',b.not_logged?f0(b.not_logged)+' before the check was logged':''].filter(Boolean);
+    return f0(b.passed)+' passed'+(parts.length?`<small class="tdf-s">${tdH(parts.join(', '))}</small>`:''); };
   const steps=[
     ['Registration page visitors',pg('registration'),T.pages?n(T.pages.registration):NT,'People who opened the registration page (one per visitor and session; tests and link scanners left out)'],
     ['Registered',r=>n(r.registered),n(T.people_registered),'People registered for the session. The total counts each person once, over the finished sessions'],
+    ...(T.bot_check?[['Bot check on the form',r=>bot(r.bot_check),bot(T.bot_check),'Page sign-ups by how the bot check went. Since 19 Dec every sign-up is saved, even when the bot check is blocked. Held sign-ups are saved but not sent to the webinar room or the CRM until a person releases them']]:[]),
     ['Upsell page visitors ('+OS+')',pg('upsell'),T.pages?n(T.pages.upsell):NT,'People who saw the '+OS+' offer after registering'],
     [OS+' purchases',r=>nn(r.os_buyers)?f0(r.os_buyers)+(r.os_revenue?`<small class="tdf-s">${cur(r.os_revenue)}</small>`:''):NT,nn(T.os_buyers)?f0(T.os_buyers)+(T.os_revenue?`<small class="tdf-s">${cur(T.os_revenue)}</small>`:''):NT,'Paid and not refunded, before the session'],
     ['Confirmation page visitors',pg('confirmation'),T.pages?n(T.pages.confirmation):NT,'People who reached the confirmation page'],
@@ -155,7 +162,7 @@ function tdFunnelHtml(F){
   const traffic=tr.length?`<div class="tdf-bars">${tr.slice(0,8).map(x=>`<div class="tdf-bar"><span class="k">${tdH(x.source)}</span><span class="b"><i style="width:${Math.max(2,Math.round(x.visitors/trMax*100))}%"></i></span><span class="v">${f0(x.visitors)}</span></div>`).join('')}</div>`:`<div class="state"><b>Traffic by source</b>Connect Tantra tracking to see where visitors come from.</div>`;
   const P=F.pipeline, st=P?Object.entries(P.stages||{}):[];
   const pipe=P?`<p class="q" style="margin-top:6px">${cur(P.value)} <span class="na" style="font-size:15px">in ${f0(P.open_deals)} open deal${P.open_deals===1?'':'s'}</span></p>${st.length?`<div class="tdf-bars">${st.map(([k,v])=>`<div class="tdf-bar"><span class="k">${tdH(k)}</span><span class="v">${f0(v.deals)} · ${cur(v.value)}</span></div>`).join('')}</div>`:''}`:`<div class="state"><b>Open pipeline</b>Connect the sales pipeline to see open deals.</div>`;
-  const notes=(F.notes||[]).map(x=>`<p class="sub">${tdH(x)}</p>`).join('');
+  const notes=[...(T.bot_check?['Since 19 Dec every sign-up is saved, even when the bot check is blocked.']:[]),...(F.notes||[])].map(x=>`<p class="sub">${tdH(x)}</p>`).join('');
   const sumNote=nn(T.registrations_sum)&&nn(T.people_registered)&&T.registrations_sum!==T.people_registered?`<p class="q-sub">${f0(T.people_registered)} people registered across the sessions so far. Counted per session that is ${f0(T.registrations_sum)}, because some people registered for more than one.</p>`:'';
   return `<div class="sec-h"><div class="h2">Funnel end to end</div><span class="sp"></span><span class="na" style="font-size:14px">Every step from the page visit to the payment, per session</span></div>${sumNote}
    <div class="tw"><table class="tdf"><thead>${head}</thead><tbody>${body}</tbody></table></div>

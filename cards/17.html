@@ -244,7 +244,7 @@ fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'appli
 <li>The <code>/registrants</code> reply shape for paging (the help article shows it only as an image); the reconcile reads <code>registrants</code>, <code>registrants.data</code> or <code>data</code>, and stops at <code>last_page</code>.</li>
 <li>That <code>timezone_id</code> is accepted for non-Texas Central and Mountain registrants (step 6 from a Central time zone browser shows it).</li>
 <li>Whether invisible captcha affects API registrations, whether the confirmation email carries WebinarJam's own unsubscribe link, whether the live room accent can take <code>brand.accent</code>, and whether "3rd party tracking systems" covers the live room.</li>
-</ul></div></details><details class="doc"><summary>2026-12-18-funnel-leakage-report.md</summary><div class="md"><h1>Tantra Enterprise Webinar: 30 funnel leaks, stage by stage (18 Dec 2026)</h1>
+</ul></div></details><details class="doc"><summary>2026-12-18-funnel-leakage-report.md</summary><div class="md"><h1>Tantra Enterprise Webinar: 31 funnel leaks, stage by stage (18 Dec 2026, updated 19 Dec)</h1>
 <p>Sources, read only: WebinarJam registrants (webinar 2), funnel D1 <code>tantra-webinar-registrations</code>, CRM tracker and messages, CRM <code>outreach_touches</code>, main app campaign metrics, GA4, the CRM Map and Control panel, and the dashboard snapshot. Counts only.</p>
 <p>Sent to Nelbin and Bhaskar on Slack (group DM, from Adithya) on 18 Dec 2026.</p>
 <p>Status: FIXED (live now), BUILT (live, proof comes with the 24 Dec session), OPEN (needs a decision or an owner).</p>
@@ -349,7 +349,7 @@ fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'appli
 <td>Registration form</td>
 <td>1.7% of form starters submit</td>
 <td>2,405 starts, 41 submits (14 to 17 Dec, cookie consenting visitors)</td>
-<td>OPEN</td>
+<td>Partly FIXED: leak 31 was part of it; re-measure after 24 Dec</td>
 </tr>
 <tr>
 <td>12</td>
@@ -370,7 +370,14 @@ fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'appli
 <td>WebinarJam room</td>
 <td>No 24 Dec session listed, so sign-ups since 17 Dec get no WebinarJam seat</td>
 <td>WebinarJam form: <code>registrationDates: []</code></td>
-<td>OPEN: Adithya adds the 24 Dec 11:00 New York session</td>
+<td>FIXED: the 24 Dec 11:00 New York session is listed (19 Dec)</td>
+</tr>
+<tr>
+<td>31</td>
+<td>Registration form, bot check</td>
+<td>Turnstile slow or blocked (company networks, ad blockers) made the form fail at once and send nothing. About 440 visitors on 17 Dec never got past it; several emailed in</td>
+<td>Reported by Nelbin, 19 Dec (#tantra); code review</td>
+<td>FIXED 19 Dec: the form waits for the check, saves the sign-up unverified if it never finishes, and the error tells people what to do. Dashboards show passed, unverified and held</td>
 </tr>
 <tr>
 <td>15</td>
@@ -398,14 +405,14 @@ fetch(F.register_worker_url, { method: 'POST', headers: { 'Content-Type': 'appli
 <td>Thank-you to join link</td>
 <td>34 of 41 sign-ups (83%) never reached the page with the join link</td>
 <td>CRM tracker, 14 to 17 Dec</td>
-<td>BUILT: join link first on /thank-you/, on-day sign-ups go straight to /join/</td>
+<td>BUILT 19 Dec: /thank-you/ opens with every link (join, calendar, WhatsApp group and community); the video and survey follow; on-day sign-ups go straight to /join/</td>
 </tr>
 <tr>
 <td>17</td>
 <td>Thank-you video</td>
 <td>19% reach 25%, 8% finish</td>
 <td>48 viewers: 9, 7, 6, 4 at 25, 50, 75, 100%</td>
-<td>OPEN</td>
+<td>OPEN: the video now starts when scrolled to, so play counts mean real viewers; re-measure after 24 Dec</td>
 </tr>
 <tr>
 <td>18</td>
